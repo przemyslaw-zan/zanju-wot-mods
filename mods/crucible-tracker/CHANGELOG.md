@@ -1,6 +1,10 @@
 Changelog
 =========
 
+## Unreleased
+
+- Updated Russian translation. Thank you [@AVPromo](https://github.com/AVPromo)!
+
 ## 1.3.1 (24 November 2026)
 
 - Fixed the mod not working in the garage and in battle for missions that require an award.
