@@ -622,7 +622,8 @@ def build_snapshot(enabled, series_raw, mission, vehicle_level, in_battle=None, 
                    missions=None):
     """Everything the banner and the card show.
 
-    `series_raw` is in the client's own order. `mission` is None when no series is active, or a
+    `enabled` is False when the server has the Crucible off, and None when the client cannot tell
+    yet. `series_raw` is in the client's own order. `mission` is None when no series is active, or a
     dict with questID, group, rows and levels for the current mission of the active series.
     `in_battle` names the vehicles that can play the Crucible and are in a battle now. `missions`
     holds the mission dict of each quest of the active series, in order (see series_missions).
@@ -645,7 +646,8 @@ def build_snapshot(enabled, series_raw, mission, vehicle_level, in_battle=None, 
     if active is not None and missions:
         active['missions'] = series_missions(missions, active.get('stage') or 0)
     return {
-        'enabled': bool(enabled),
+        # None until the client can tell. The banner shows nothing then.
+        'enabled': None if enabled is None else bool(enabled),
         'active': active,
         'series': series,
         # The client's own rule for its Crucible banner: a series is open until it is completed.

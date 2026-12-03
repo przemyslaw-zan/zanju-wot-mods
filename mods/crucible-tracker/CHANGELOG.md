@@ -3,6 +3,9 @@ Changelog
 
 ## Unreleased
 
+- The banner is now grey when all Crucibles are complete.
+- Fixed the banner not showing in the garage when no Crucible is available.
+- Fixed the battle panel showing the last active Crucible after all Crucibles ended.
 - Updated Russian translation. Thank you [@AVPromo](https://github.com/AVPromo)!
 
 ## 1.3.1 (24 November 2026)

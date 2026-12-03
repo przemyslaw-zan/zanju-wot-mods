@@ -245,9 +245,17 @@
     background: rgba(255, 255, 255, 0.3);
 }
 
-/* A vehicle that cannot play the current mission: the banner drops back to grey, as a campaign
-   banner does when the vehicle has no mission. A banner with no active series keeps its colour,
-   because it still has something to say: the series that end first and the time left. */
+/* The grey banner, with the values of the grey campaign banner. It shows when the vehicle cannot
+   play the current mission, as a campaign banner does when the vehicle has no mission. It also
+   shows when no series can be played: no series, or every series completed. A banner with a series
+   to start keeps its colour, because it has something to say: the series that end first and the
+   time left.
+
+   A grey banner still opens the Crucible screen on a click, so it keeps the pointer and the hover
+   border. A grey campaign banner has no mission to open, so it has neither.
+
+   The marks with a meaning of their own keep their colour, as the flags of a grey campaign banner
+   do: the yellow of the vehicles in battle, and the green check of every series completed. */
 .zanju-crt-widget-idle .zanju-crt-face {
     background: rgba(17, 19, 22, 0.72);
     border-color: rgba(255, 255, 255, 0.08);
@@ -260,9 +268,13 @@
 }
 
 .zanju-crt-widget-idle .zanju-crt-emblem,
-.zanju-crt-widget-idle .zanju-crt-value-currency,
-.zanju-crt-widget-idle .zanju-crt-done {
+.zanju-crt-widget-idle .zanju-crt-value-currency {
     opacity: 0.5;
+}
+
+/* The slash stays a step below the numbers, as #9ca4ab is below #f0f2f5 on a banner in colour. */
+.zanju-crt-widget-idle .zanju-crt-value-slash {
+    color: #5e646a;
 }
 
 .zanju-crt-widget-idle .zanju-crt-time {

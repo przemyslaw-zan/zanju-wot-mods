@@ -165,6 +165,7 @@ def _read_snapshot():
 def _labels():
     labels = {
         'noActive': _loc('LABEL_NO_ACTIVE'),
+        'noneAvailable': _loc('LABEL_NONE_AVAILABLE'),
         'mission': _loc('LABEL_MISSION'),
         'missionNumber': _loc('LABEL_MISSION_NUMBER'),
         'completions': _loc('LABEL_COMPLETIONS'),
@@ -217,9 +218,11 @@ def _build_payload(logger):
 
 
 def _save_transport(snapshot, conditions, logger):
-    if not snapshot.get('enabled'):
-        # Before the lobby has the Crucible settings, nothing is known. Writing "no series"
-        # then would erase a good transport for a battle that a reconnect enters.
+    if snapshot.get('enabled') is None:
+        # Before the client has the server settings, nothing is known. Writing "no series"
+        # then would erase a good transport for a battle that a reconnect enters. With the
+        # Crucible off on the server, no series is active, and the transport must say so.
+        # Otherwise the next battle reads the last active series from the file.
         return
     account = collector.account_dbid()
     data = crucible.transport(snapshot, conditions, account, int(time.time()))

@@ -20,7 +20,10 @@
 //   Crucible are in a battle that has not ended. The card says why that matters.
 //
 // The banner goes grey when the vehicle in the garage cannot play: below the Crucible tiers, or
-// outside the tiers of the current mission.
+// outside the tiers of the current mission. It also goes grey when no series can be played: the
+// server has none, as with the Crucible off, or every series is completed. With no series, the
+// count reads 0, and the card says that no Crucible is available. A click still opens the
+// client's Crucible screen.
 //
 // The series name is too long for a banner this narrow, so only the card gives it. The time
 // counts down on every tick, by the rules of the premium-time counter.
@@ -37,7 +40,7 @@
 //
 // See docs/reference/gameface-mod-widgets.md.
 
-import { SHIELD_IMAGE, clientImage, currencyImage, el, log, parseJson, timeLeft, unwrap } from './common.js';
+import { SHIELD_IMAGE, canPlay, clientImage, currencyImage, el, log, parseJson, timeLeft, unwrap } from './common.js';
 import { createBridge, invokeCommand } from './model_bridge.js';
 import {
     SIDE_RIGHT,
@@ -100,8 +103,6 @@ function buildRoot() {
     return root;
 }
 
-// What the banner shows, worked out from the snapshot. Null means no banner at all: the Crucible
-// is off on this server, or no series is open to the player.
 // The count of the series that end first, as groups: the free ones, then one group for each
 // currency of a paid restart. A group of 0 is left out, and an empty set reads 0.
 function soonestGroups(snapshot) {
@@ -118,13 +119,16 @@ function soonestGroups(snapshot) {
     return groups.length ? groups : [{ count: 0, currency: '' }];
 }
 
+// What the banner shows, worked out from the snapshot. Null means no banner at all: the client
+// cannot tell yet if the server has the Crucible on. With the Crucible off, the server has no
+// series, and the banner shows 0 in grey.
 function bannerModel(snapshot) {
-    if (!snapshot || !snapshot.enabled || !(snapshot.series || []).length) {
+    if (!snapshot || typeof snapshot.enabled !== 'boolean') {
         return null;
     }
     const active = snapshot.active;
     const common = {
-        idle: snapshot.vehicleFits === false,
+        idle: snapshot.vehicleFits === false || !canPlay(snapshot),
         endTime: snapshot.nearestEnd || 0,
         inBattle: (snapshot.inBattle || []).length,
     };

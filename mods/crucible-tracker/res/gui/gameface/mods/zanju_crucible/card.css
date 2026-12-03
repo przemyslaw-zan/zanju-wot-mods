@@ -69,6 +69,13 @@ html[lang=th] body {
     width: 400rem;
 }
 
+/* The card with no series, as with the Crucible off on the server. It has only a note and no list
+   to fit, so it takes the width of the campaign card. That is also the least width of a card with
+   a list. Without this rule, the card keeps its wide start width. */
+.zanju-crt-card-empty {
+    width: 380rem;
+}
+
 /* The name of the series, and the time left at the right edge, on one line. */
 .zanju-crt-focus-top {
     display: flex;

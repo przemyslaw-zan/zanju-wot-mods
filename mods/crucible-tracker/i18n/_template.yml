@@ -8,6 +8,9 @@
 # Hover card
 # en: "No active Crucible"
 LABEL_NO_ACTIVE: ""
+# In place of "No active Crucible", when the game has no Crucible to show now: all of them ended, or the server has the Crucible off.
+# en: "No Crucibles available at the moment."
+LABEL_NONE_AVAILABLE: ""
 # {stage} is the number of the current mission, {total} the number of missions in the Crucible.
 # en: "Mission {stage} of {total}"
 LABEL_MISSION: ""

@@ -129,6 +129,7 @@ function addAnchor(rect) {
 // strings: assert against `LABELS.x` rather than against the text.
 const LABELS = {
     noActive: 'No active Crucible',
+    noneAvailable: 'No Crucibles available at the moment.',
     mission: 'Mission {stage} of {total}',
     missionNumber: 'Mission {stage}',
     completions: 'Completions: {done} / {allowed}',
@@ -294,10 +295,32 @@ test('a banner with no end to count down to hides its time row', () => {
     assert.equal(root.querySelector('.zanju-crt-time').className.includes('zanju-crt-time-empty'), true);
 });
 
-test('no Crucible on the server, or no series at all, means no banner', () => {
-    assert.equal(banner.bannerModel(snapshot({ enabled: false })), null);
-    assert.equal(banner.bannerModel(snapshot({ series: [] })), null);
+test('only a client that cannot tell yet if the Crucible is on means no banner', () => {
+    assert.equal(banner.bannerModel(snapshot({ enabled: null })), null);
+    assert.equal(banner.bannerModel({}), null);
     assert.equal(banner.bannerModel(null), null);
+});
+
+test('with no series, also with the Crucible off, the banner stays grey and counts 0', () => {
+    const off = snapshot({ enabled: false, series: [], soonestSet: { free: 0, paid: [] }, nearestEnd: 0 });
+    for (const data of [off, Object.assign({}, off, { enabled: true })]) {
+        const root = document.createElement('div');
+        const model = banner.bannerModel(data);
+        assert.equal(model.idle, true);
+        assert.equal(model.shields, null);
+        assert.deepEqual(model.groups, [{ count: 0, currency: '' }]);
+        banner.renderWidgets(root, data);
+        assert.equal(root.querySelector('.zanju-crt-widget').className.includes('zanju-crt-widget-idle'), true);
+        assert.equal(root.querySelector('.zanju-crt-value').textContent, '0');
+        assert.equal(root.querySelector('.zanju-crt-time').className.includes('zanju-crt-time-empty'), true);
+    }
+});
+
+test('with every series completed, the banner is grey, and with one left to play it is not', () => {
+    assert.equal(banner.bannerModel(snapshot({ allCompleted: true, nearestEnd: 0 })).idle, true);
+    assert.equal(banner.bannerModel(snapshot({})).idle, false);
+    assert.equal(banner.bannerModel(snapshot({ series: [series({ state: 'failed', availability: 'paidRestart' })] })).idle,
+        false);
 });
 
 test('the banner is built once and removed when there is nothing to show', () => {
@@ -308,7 +331,7 @@ test('the banner is built once and removed when there is nothing to show', () =>
     banner.renderWidgets(root, snapshot({ active: activeSeries({}), vehicleFits: false }));
     assert.equal(root.querySelector('.zanju-crt-widget'), widget);
     assert.equal(widget.className.includes('zanju-crt-widget-idle'), true);
-    banner.renderWidgets(root, snapshot({ enabled: false }));
+    banner.renderWidgets(root, snapshot({ enabled: null }));
     assert.equal(root.querySelector('.zanju-crt-widget'), null);
 });
 
@@ -538,6 +561,29 @@ test('the columns fit their widest cell, and the card fits the columns', () => {
     assert.equal(rows[1].querySelector('.zanju-crt-series-name').style.width, '');
     assert.equal(avail.style.minWidth, '');
     assert.equal(avail.className.includes('zanju-crt-series-grow'), false);
+});
+
+test('with no series, the card says that no Crucible is available, and not that none is active', () => {
+    const node = document.createElement('div');
+    card.renderCard(node, snapshot({ enabled: false, series: [] }));
+    // A fixed width, as the card of an active series has, and not the wide start of the list.
+    assert.equal(node.className, 'zanju-crt-card zanju-crt-card-empty');
+    assert.equal(node.querySelector('.zanju-crt-note').textContent, LABELS.noneAvailable);
+    assert.equal(node.querySelector('.zanju-crt-list'), null);
+    assert.equal(node.querySelector('.zanju-crt-hint').textContent, LABELS.hintOpen);
+    card.renderCard(node, snapshot({}));
+    assert.equal(node.className, 'zanju-crt-card');
+    assert.equal(node.querySelector('.zanju-crt-note').textContent, LABELS.noActive);
+});
+
+test('the warning on the vehicle shows only while a series can be played', () => {
+    const node = document.createElement('div');
+    card.renderCard(node, snapshot({ vehicleFits: false }));
+    assert.equal(node.querySelector('.zanju-crt-note-warning').textContent, LABELS.vehicleRestriction);
+    card.renderCard(node, snapshot({ vehicleFits: false, series: [] }));
+    assert.equal(node.querySelector('.zanju-crt-note-warning'), null);
+    card.renderCard(node, snapshot({ vehicleFits: false, allCompleted: true }));
+    assert.equal(node.querySelector('.zanju-crt-note-warning'), null);
 });
 
 test('a card with no series list keeps its width', () => {

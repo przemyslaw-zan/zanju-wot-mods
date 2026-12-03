@@ -34,8 +34,11 @@ def collect(logger):
     """Return (snapshot, conditions). `conditions` belongs to the current mission, or is None."""
     controller = _controller(logger)
     level = _vehicle_level(logger)
-    if controller is None or not _is_enabled(controller, logger):
-        return crucible.build_snapshot(False, [], None, level, min_level=_min_level()), None
+    enabled = None if controller is None else _is_enabled(controller, logger)
+    if not enabled:
+        # None: the client cannot tell yet. False: the server has the Crucible off, so no series
+        # is open and none is active.
+        return crucible.build_snapshot(enabled, [], None, level, min_level=_min_level()), None
 
     series = []
     active_item = None
@@ -152,12 +155,17 @@ def _controller(logger):
 
 
 def _is_enabled(controller, logger):
+    """Whether the server has the Crucible on, or None when the client cannot tell yet.
+
+    The answer comes from the server settings, which the client gets at login. Before that, the
+    client has no server settings, and the read fails. After that, a server with no Crucible
+    config gives False.
+    """
     try:
         return bool(controller.isEnabled)
     except Exception:
-        # The server settings are not there before the lobby is.
         logger.debug('The Crucible state cannot be read yet')
-        return False
+        return None
 
 
 def _read(owner, name, default, logger):

@@ -3,7 +3,9 @@
 // - With an active series, the card is about that series only: its name and the time left, one
 //   shield for each shield of the series, and every mission of the series with its conditions.
 //   The current mission stands out, and a mission before it is marked completed.
-// - With no active series: every series the player can see, grouped by difficulty.
+// - With no active series: every series the player can see, grouped by difficulty. With no
+//   series at all, as with the Crucible off on the server, a note says that no Crucible is
+//   available.
 //
 // Both modes start with the header and the warnings, and end with the vehicles in battle and the
 // click hint.
@@ -19,6 +21,7 @@ import {
     SHIELD_IMAGE,
     SHIELD_LEFT_IMAGE,
     SHIELD_SPENT_IMAGE,
+    canPlay,
     clientImage,
     conditionImage,
     currencyImage,
@@ -178,9 +181,10 @@ function appendFocus(card, active, labels) {
 // One series: its name, its shields, its completions, what the player can do with it now, and
 // the time left.
 // The warning that the vehicle in the garage cannot play, in the yellow of the campaign-tracker
-// card, at the top where the player reads first.
+// card, at the top where the player reads first. With no series to play, the vehicle does not
+// matter, so the warning does not show.
 function appendWarnings(card, snapshot, labels) {
-    if (snapshot.vehicleFits === false) {
+    if (snapshot.vehicleFits === false && canPlay(snapshot)) {
         card.appendChild(el('div', 'zanju-crt-note-warning', labels.vehicleRestriction || ''));
     }
 }
@@ -304,14 +308,17 @@ function resetColumns(card) {
 }
 
 // The class of the card for its mode. card_panel.js adds and removes only its own reveal class.
+// The list mode has no class of its own. The card of an active series and the card with no series
+// have a fixed width. The card of the list takes the width of its list.
 const CARD_CLASS = 'zanju-crt-card';
 const FOCUS_CLASS = 'zanju-crt-card-focus';
+const EMPTY_CLASS = 'zanju-crt-card-empty';
 
-function setMode(card, focus) {
+function setMode(card, mode) {
     const classes = String(card.className || '').split(' ').filter(function (name) {
-        return name && name !== CARD_CLASS && name !== FOCUS_CLASS;
+        return name && name !== CARD_CLASS && name !== FOCUS_CLASS && name !== EMPTY_CLASS;
     });
-    card.className = [CARD_CLASS].concat(focus ? [FOCUS_CLASS] : [], classes).join(' ');
+    card.className = [CARD_CLASS].concat(mode ? [mode] : [], classes).join(' ');
 }
 
 function renderCard(card, snapshot) {
@@ -320,7 +327,8 @@ function renderCard(card, snapshot) {
     card.style.width = '';
     const labels = (snapshot && snapshot.labels) || {};
     const active = snapshot && snapshot.active;
-    setMode(card, Boolean(active));
+    const series = (snapshot && snapshot.series) || [];
+    setMode(card, active ? FOCUS_CLASS : (series.length ? '' : EMPTY_CLASS));
     card.appendChild(el('div', 'zanju-crt-card-header', labels.header || ''));
     if (snapshot) {
         appendWarnings(card, snapshot, labels);
@@ -328,10 +336,9 @@ function renderCard(card, snapshot) {
     if (active) {
         appendFocus(card, active, labels);
     } else {
-        card.appendChild(el('div', 'zanju-crt-note', labels.noActive || ''));
+        card.appendChild(el('div', 'zanju-crt-note', (series.length ? labels.noActive : labels.noneAvailable) || ''));
     }
     appendInBattle(card, snapshot || {}, labels);
-    const series = (snapshot && snapshot.series) || [];
     if (!active && series.length) {
         appendSeries(card, series, labels);
     }

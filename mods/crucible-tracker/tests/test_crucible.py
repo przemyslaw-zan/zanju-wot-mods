@@ -400,6 +400,17 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual((snapshot['nearestEnd'], snapshot['soonestSet']), (0, {'free': 0, 'paid': []}))
         self.assertFalse(crucible.build_snapshot(True, [], None, 8)['allCompleted'])
 
+    def test_the_crucible_off_differs_from_a_state_that_the_client_cannot_tell_yet(self):
+        off = crucible.build_snapshot(False, [], None, 8)
+        self.assertIs(off['enabled'], False)
+        self.assertEqual((off['series'], off['active'], off['allCompleted']), ([], None, False))
+        self.assertIsNone(crucible.build_snapshot(None, [], None, 8)['enabled'])
+        self.assertIs(crucible.build_snapshot(1, [], None, 8)['enabled'], True)
+
+    def test_with_the_crucible_off_the_transport_has_no_active_series(self):
+        # The banner writes this transport, so a battle after the end of every series opens no panel.
+        self.assertIsNone(crucible.transport(crucible.build_snapshot(False, [], None, 8), None, 1, 0))
+
     def test_no_end_at_all_is_zero(self):
         self.assertEqual(crucible.build_snapshot(True, [_raw(isActive=False, endTime=0)], None, 8)['nearestEnd'], 0)
 

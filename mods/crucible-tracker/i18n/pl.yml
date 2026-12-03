@@ -1,5 +1,6 @@
 # Hover card
 LABEL_NO_ACTIVE: "Brak aktywnego Tygla"
+LABEL_NONE_AVAILABLE: "Obecnie brak dostępnych Tygli."
 LABEL_MISSION: "Misja {stage} z {total}"
 LABEL_MISSION_NUMBER: "Misja {stage}"
 LABEL_COMPLETIONS: "Ukończenia: {done} / {allowed}"

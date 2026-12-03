@@ -70,6 +70,12 @@ function startsSet(mission, index) {
     return setOf(index) !== setOf(index - 1);
 }
 
+// True when the player can play a series now: an active one, or one to start or restart. False
+// when the server has no series, also with the Crucible off, and when every series is completed.
+function canPlay(snapshot) {
+    return Boolean(snapshot) && (snapshot.series || []).length > 0 && !snapshot.allCompleted;
+}
+
 // The server time now, in seconds. The snapshot carries the offset of the client clock.
 function serverNow(snapshot) {
     return Date.now() / 1000 + (Number(snapshot && snapshot.timeOffset) || 0);
@@ -88,6 +94,7 @@ export {
     SHIELD_IMAGE,
     SHIELD_LEFT_IMAGE,
     SHIELD_SPENT_IMAGE,
+    canPlay,
     classImage,
     clientImage,
     conditionImage,
