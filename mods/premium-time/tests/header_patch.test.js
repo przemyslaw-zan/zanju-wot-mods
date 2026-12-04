@@ -9,6 +9,8 @@ import assert from 'node:assert/strict';
 
 import {
     COUNTER_CLASS,
+    ICON_LIT_CLASS,
+    ICON_PRO_CLASS,
     formatRemaining,
     newState,
     overrides,
@@ -16,6 +18,10 @@ import {
 } from '../res/gui/gameface/mods/zanju_premiumtime/header_patch.js';
 
 const UNITS = { dayUnit: 'd', hourUnit: 'h', minuteUnit: 'm', secondUnit: 's' };
+// The class names of the WoT Plus icon on client 2.4.2.1.
+const ICON = 'Premiums_wotPlusImg_195105fb';
+const GREY_ICON = ICON + ' Premiums_wotPlusImg__disabled_8e8e6ceb';
+const PRO_ICON = ICON + ' Premiums_wotPlusImg__pro_798bc63';
 const HOUR = 3600;
 const DAY = 86400;
 
@@ -106,6 +112,24 @@ describe('subscription countdown and expiry', () => {
             return child;
         }
 
+        insertBefore(child, reference) {
+            const index = reference ? this.children.indexOf(reference) : -1;
+            if (index === -1) {
+                return this.appendChild(child);
+            }
+            this.children.splice(index, 0, child);
+            child.parentNode = this;
+            return child;
+        }
+
+        get nextSibling() {
+            if (!this.parentNode) {
+                return null;
+            }
+            const siblings = this.parentNode.children;
+            return siblings[siblings.indexOf(this) + 1] || null;
+        }
+
         removeChild(child) {
             this.children = this.children.filter((c) => c !== child);
             child.parentNode = null;
@@ -153,22 +177,38 @@ describe('subscription countdown and expiry', () => {
     function makeButton(withSpan) {
         const button = new FakeNode('Premiums_subscription');
         const label = new FakeNode('Premiums_text_82711911');
-        button.children.push(new FakeNode('Premiums_premiumImg'), label);
+        button.appendChild(new FakeNode('Premiums_premiumImg'));
+        button.appendChild(label);
         if (withSpan) {
             const span = new FakeNode('', 'span');
-            label.children.push(span);
+            label.appendChild(span);
         }
         return button;
     }
 
+    // Mirrors the WoT Plus button: the icon, the label as bare text, and for a Cancelled
+    // subscription an alert icon after the label.
+    function makeWotPlusButton() {
+        const button = new FakeNode('Premiums_subscription');
+        button.appendChild(new FakeNode(GREY_ICON));
+        const label = new FakeNode('Premiums_text_82711911');
+        label.textContent = 'Activate';
+        button.appendChild(label);
+        return button;
+    }
+
     function makeEnv(premium) {
-        const buttons = { premium: makeButton(true) };
-        const labels = { premium: buttons.premium.querySelector('div[class*="Premiums_text"]') };
+        const buttons = { premium: makeButton(true), wotPlus: makeWotPlusButton() };
+        const labels = {
+            premium: buttons.premium.querySelector('div[class*="Premiums_text"]'),
+            wotPlus: buttons.wotPlus.querySelector('div[class*="Premiums_text"]'),
+        };
         // Two sub-views, as in the game: the client's own account model with the subscriptions,
         // and the child of the mod with its data. `model` holds both parts for the tests.
         const account = {
             subscriptions: {
                 premiumAccount: Object.assign({ state: 'Inactive', expiryTime: 0 }, premium),
+                wotPlus: { type: 'None', state: 'Inactive', expiryTime: 0 },
             },
         };
         const child = { zanjuPtHeader: Object.assign({ timeOffset: 0 }, UNITS) };
@@ -200,6 +240,7 @@ describe('subscription countdown and expiry', () => {
         Date.now = () => nowMs;
         console.error = () => {};
         overrides.premium = newState();
+        overrides.wotPlus = newState();
         env = makeEnv();
     });
 
@@ -370,6 +411,164 @@ describe('subscription countdown and expiry', () => {
         tick();
         assert.equal(counter().style.display, 'flex');
         assert.equal(counter().style.alignItems, 'center');
+    });
+
+    describe('WoT Plus', () => {
+        const button = () => env.buttons.wotPlus;
+        const wotPlus = () => env.model.subscriptions.wotPlus;
+        const wotPlusCounter = () => button().querySelector('.' + COUNTER_CLASS);
+        const icon = () => button().children[0];
+
+        // React writes the class of the icon, and the alert icon, as the header bundle does.
+        function render(type, state) {
+            const lit = state === 'Active';
+            icon().className = lit ? (type === 'Pro' ? PRO_ICON : ICON) : GREY_ICON;
+            const alert = button().querySelector('.Premiums_alertIcon');
+            if (state === 'Cancelled' && !alert) {
+                button().appendChild(new FakeNode('Premiums_alertIcon_da4f2f9b'));
+            } else if (state !== 'Cancelled' && alert) {
+                button().removeChild(alert);
+            }
+            env.labels.wotPlus.textContent = state === 'Inactive' ? 'Activate' : 'Manage';
+        }
+
+        function setWotPlus(type, state, seconds) {
+            Object.assign(wotPlus(), { type, state, expiryTime: seconds ? nowSeconds() + seconds : 0 });
+            render(type, state);
+        }
+
+        test('leaves the button alone with no subscription', () => {
+            tick();
+            assert.equal(wotPlusCounter(), null);
+            assert.equal(env.labels.wotPlus.style.display, '');
+            assert.equal(icon().className, GREY_ICON);
+        });
+
+        test('shows a countdown in place of "Manage" for an Active subscription', () => {
+            setWotPlus('Core', 'Active', 3 * DAY + 5 * HOUR + 30);
+            tick();
+            assert.equal(wotPlusCounter().textContent, '3d 05h');
+            assert.equal(env.labels.wotPlus.style.display, 'none');
+            assert.equal(icon().className, ICON, 'the game already lights the icon');
+        });
+
+        test('shows a countdown and lights the icon for a Cancelled subscription', () => {
+            setWotPlus('Core', 'Cancelled', 2 * HOUR + 5 * 60);
+            tick();
+            assert.equal(wotPlusCounter().textContent, '2h 05m');
+            assert.equal(icon().className, ICON + ' ' + ICON_LIT_CLASS);
+        });
+
+        test('gives a Cancelled Pro subscription the Pro icon', () => {
+            setWotPlus('Pro', 'Cancelled', 100 * DAY);
+            tick();
+            assert.equal(icon().className, ICON + ' ' + ICON_LIT_CLASS + ' ' + ICON_PRO_CLASS);
+        });
+
+        const alertIcon = () => button().querySelector('.Premiums_alertIcon');
+
+        test('hides the alert icon of a Cancelled subscription while the time runs', () => {
+            setWotPlus('Core', 'Cancelled', DAY);
+            tick();
+            assert.equal(alertIcon().style.display, 'none');
+        });
+
+        test('shows the alert icon again when the countdown reaches zero', () => {
+            setWotPlus('Core', 'Cancelled', 30);
+            tick();
+            advance(31);
+            tick();
+            assert.equal(alertIcon().style.display, '');
+        });
+
+        test('puts the countdown before the alert icon', () => {
+            setWotPlus('Core', 'Cancelled', DAY);
+            tick();
+            const classes = button().children.map((child) => child.className);
+            assert.equal(classes.length, 4);
+            assert.match(classes[2], new RegExp(COUNTER_CLASS));
+            assert.match(classes[3], /Premiums_alertIcon/);
+        });
+
+        test('greys the icon again when the countdown reaches zero', () => {
+            setWotPlus('Pro', 'Cancelled', 30);
+            tick();
+            assert.match(icon().className, new RegExp(ICON_LIT_CLASS));
+
+            advance(31);
+            tick();
+            assert.equal(wotPlusCounter().textContent, '0s', 'the counter holds zero');
+            assert.equal(icon().className, ICON + ' Premiums_wotPlusImg__disabled_8e8e6ceb');
+        });
+
+        test('greys the icon again when React keeps its grey class for the end', () => {
+            // From Cancelled to Inactive, React computes the same grey class, so it does not write
+            // it again. Our edit stays on the node unless the patch puts the class back.
+            setWotPlus('Core', 'Cancelled', HOUR);
+            tick();
+            Object.assign(wotPlus(), { type: 'None', state: 'Inactive', expiryTime: 0 });
+            env.labels.wotPlus.textContent = 'Activate';
+            tick();
+            assert.equal(wotPlusCounter(), null);
+            assert.equal(icon().className, ICON + ' Premiums_wotPlusImg__disabled_8e8e6ceb');
+        });
+
+        test('keeps the class that React writes for a renewal', () => {
+            setWotPlus('Pro', 'Cancelled', HOUR);
+            tick();
+            setWotPlus('Pro', 'Active', 180 * DAY);
+            tick();
+            assert.equal(icon().className, PRO_ICON);
+        });
+
+        test('gives the whole button back when the settings turn the WoT Plus part off', () => {
+            setWotPlus('Pro', 'Cancelled', DAY);
+            tick();
+            assert.equal(wotPlusCounter().textContent, '1d 00h');
+
+            env.model.zanjuPtHeader.wotPlusEnabled = false;
+            tick();
+            assert.equal(wotPlusCounter(), null);
+            assert.equal(env.labels.wotPlus.style.display, '');
+            assert.equal(icon().className, GREY_ICON);
+            assert.equal(alertIcon().style.display, '');
+
+            env.model.zanjuPtHeader.wotPlusEnabled = true;
+            tick();
+            assert.equal(wotPlusCounter().textContent, '1d 00h');
+            assert.match(icon().className, new RegExp(ICON_LIT_CLASS));
+        });
+
+        test('leaves the WoT Plus button alone when only the Premium Account part is off', () => {
+            env.model.zanjuPtHeader.premiumEnabled = false;
+            setWotPlus('Core', 'Active', HOUR);
+            tick();
+            assert.equal(wotPlusCounter().textContent, '1h 00m');
+        });
+
+        test('survives a model with no WoT Plus part', () => {
+            delete env.model.subscriptions.wotPlus;
+            assert.doesNotThrow(() => tick());
+        });
+    });
+
+    test('gives the Premium Account button back when the settings turn that part off', () => {
+        gameLabel().textContent = '3d';
+        Object.assign(env.model.subscriptions.premiumAccount, {
+            state: 'Active',
+            expiryTime: nowSeconds() + 2 * DAY,
+        });
+        tick();
+        assert.equal(counter().textContent, '2d 00h');
+
+        env.model.zanjuPtHeader.premiumEnabled = false;
+        tick();
+        assert.equal(counter(), null);
+        assert.equal(visibleText(), '3d');
+
+        env.model.zanjuPtHeader.premiumEnabled = true;
+        tick();
+        assert.equal(counter().textContent, '2d 00h');
     });
 
     test('survives a missing button node', () => {

@@ -1,14 +1,22 @@
-// Zanju Premium Time — live remaining-time counter on the lobby header's Premium button.
+// Zanju Premium Time — live remaining-time counters on the lobby header's subscription buttons.
 //
 // Injected into the lobby header's Gameface document by net.openwg.gameface, from a child
-// view of the mod's own (see src/zanju_pt/gameface/header_inject.py). The Premium Account
-// button normally shows a coarse "N d" while premium is running and "Upgrade" when it is not;
-// we replace the running label with a live countdown computed from the game's own view model
-// (see countdown.js, shared with crucible-tracker, for the format), and leave the inactive
-// label alone.
+// view of the mod's own (see src/zanju_pt/gameface/header_inject.py). Two buttons get a
+// countdown computed from the game's own view model (see countdown.js, shared with
+// crucible-tracker, for the format):
 //
-// The state machine below is written per subscription rather than for this one button, so
-// the WoT Plus button could be driven from the same code again; see
+// - Premium Account: the button normally shows a coarse "N d" while premium is running and
+//   "Upgrade" when it is not.
+// - WoT Plus: the button shows "Manage" while a subscription is Active or Cancelled, and
+//   "Activate" with none. A Cancelled subscription still runs to its end time.
+//
+// The labels of a subscription that is not running stay as the game shows them. So do the
+// buttons of a part of the mod that the settings turn off: `premiumEnabled` and `wotPlusEnabled`
+// in the mod's data, which Python updates when the player changes them in Mod Menu.
+//
+// The game lights the WoT Plus icon only for an Active subscription, so a Cancelled one with
+// time left shows the grey icon of no subscription, and a warning icon. While the time runs, we
+// light the icon and hide the warning icon. The tooltip still shows the state. See
 // docs/reference/wot-plus-subscriptions.md.
 //
 // React owns these nodes and rewrites them on its own re-renders, so we re-apply on a
@@ -51,8 +59,18 @@ const COUNTDOWN_STYLES = {
     display: 'flex',
     alignItems: 'center',
 };
+// The WoT Plus icon: the game's grey look, and our classes for a Cancelled subscription that
+// still runs. We edit class names as strings, because this renderer has no classList.
+const ICON_SELECTOR = 'div[class*="wotPlusImg"]';
+const ICON_DISABLED_PART = 'wotPlusImg__disabled';
+const ICON_LIT_CLASS = 'zanju-pt-wotplus-lit';
+// header.css gives this class the Pro image, because the game's Pro class has a build hash.
+const ICON_PRO_CLASS = 'zanju-pt-wotplus-pro';
+// The warning icon that the game adds after the label of a Cancelled subscription.
+const ALERT_SELECTOR = '[class*="Premiums_alertIcon"]';
 const overrides = {
     premium: newState(),
+    wotPlus: newState(),
 };
 
 function newState() {
@@ -65,6 +83,8 @@ function newState() {
         holdStartedMs: 0,
         // Last state string seen in the view model, for transition logging.
         state: null,
+        // The game's grey-icon classes that we removed from the WoT Plus icon, to put back.
+        iconClasses: [],
     };
 }
 
@@ -204,7 +224,8 @@ function showCountdown(key, text) {
         for (const property of Object.keys(COUNTDOWN_STYLES)) {
             counter.style[property] = COUNTDOWN_STYLES[property];
         }
-        button.appendChild(counter);
+        // Directly after the game's label: the WoT Plus button has an alert icon after it.
+        gameLabel.parentNode.insertBefore(counter, gameLabel.nextSibling);
     }
 
     if (gameLabel.style.display !== 'none') {
@@ -270,6 +291,102 @@ function updateSubscription(key, state, isRunningState, expiry, now, cfg) {
     hideCountdown(key);
 }
 
+function wotPlusIcon() {
+    const button = buttonOf('wotPlus');
+    return button ? button.querySelector(ICON_SELECTOR) : null;
+}
+
+function classesOf(el) {
+    return String(el.className || '').split(' ').filter(Boolean);
+}
+
+function setClasses(el, classes) {
+    const value = classes.join(' ');
+    if (el.className !== value) {
+        el.className = value;
+    }
+}
+
+// The icon of a running subscription on a Cancelled one: remove the game's grey class, and add
+// the Pro image for Pro. React writes the class again only when its own value changes, so our
+// edit stays until the state changes.
+function lightIcon(isPro) {
+    const icon = wotPlusIcon();
+    if (!icon) {
+        return;
+    }
+    const st = overrides.wotPlus;
+    const classes = classesOf(icon);
+    const grey = classes.filter(function (name) { return name.indexOf(ICON_DISABLED_PART) !== -1; });
+    if (grey.length) {
+        st.iconClasses = grey;
+    }
+    const kept = classes.filter(function (name) {
+        return name.indexOf(ICON_DISABLED_PART) === -1 && name !== ICON_LIT_CLASS && name !== ICON_PRO_CLASS;
+    });
+    setClasses(icon, kept.concat(isPro ? [ICON_LIT_CLASS, ICON_PRO_CLASS] : [ICON_LIT_CLASS]));
+}
+
+// Give the icon back to the game. When our class is gone, React wrote the class of a new state,
+// and that class is correct. When it is still there, React kept the grey class of the old state
+// in its memory, so we put that class back.
+function releaseIcon() {
+    const icon = wotPlusIcon();
+    const st = overrides.wotPlus;
+    if (!icon || classesOf(icon).indexOf(ICON_LIT_CLASS) === -1) {
+        st.iconClasses = [];
+        return;
+    }
+    const kept = classesOf(icon).filter(function (name) {
+        return name !== ICON_LIT_CLASS && name !== ICON_PRO_CLASS;
+    });
+    setClasses(icon, kept.concat(st.iconClasses));
+    st.iconClasses = [];
+}
+
+// The game's Image component sets the image and the size of the warning icon as inline style,
+// but never `display`. React changes only the style properties that it sets, so our `display`
+// stays until React removes the icon, when the state is no longer Cancelled.
+function setAlertHidden(hidden) {
+    const button = buttonOf('wotPlus');
+    const alert = button ? button.querySelector(ALERT_SELECTOR) : null;
+    const display = hidden ? 'none' : '';
+    if (alert && alert.style.display !== display) {
+        alert.style.display = display;
+    }
+}
+
+// Whether the settings turn a part of the mod on. A missing flag reads as on.
+function partEnabled(cfg, name) {
+    const value = unwrap(cfg[name]);
+    return value === undefined || value === null ? true : Boolean(value);
+}
+
+// Give a button back to the game: our counter goes, and the game's label shows again.
+function releaseSubscription(key) {
+    overrides[key].holding = false;
+    hideCountdown(key);
+}
+
+function releaseWotPlus() {
+    releaseSubscription('wotPlus');
+    releaseIcon();
+    setAlertHidden(false);
+}
+
+function updateWotPlus(wotPlus, now, cfg) {
+    const state = unwrap(wotPlus.state);
+    const expiry = Number(unwrap(wotPlus.expiryTime)) || 0;
+    updateSubscription('wotPlus', state, state === 'Active' || state === 'Cancelled', expiry, now, cfg);
+    const running = state === 'Cancelled' && expiry > now;
+    if (running) {
+        lightIcon(unwrap(wotPlus.type) === 'Pro');
+    } else {
+        releaseIcon();
+    }
+    setAlertHidden(running);
+}
+
 function tick() {
     const cfg = findConfig();
     const account = cfg ? findAccountModel() : null;
@@ -282,15 +399,28 @@ function tick() {
     }
     const now = Date.now() / 1000 + (Number(unwrap(cfg.timeOffset)) || 0);
 
-    const premiumState = unwrap(subs.premiumAccount.state);
-    updateSubscription(
-        'premium',
-        premiumState,
-        premiumState === 'Active',
-        Number(unwrap(subs.premiumAccount.expiryTime)) || 0,
-        now,
-        cfg
-    );
+    if (partEnabled(cfg, 'premiumEnabled')) {
+        const premiumState = unwrap(subs.premiumAccount.state);
+        updateSubscription(
+            'premium',
+            premiumState,
+            premiumState === 'Active',
+            Number(unwrap(subs.premiumAccount.expiryTime)) || 0,
+            now,
+            cfg
+        );
+    } else {
+        releaseSubscription('premium');
+    }
+
+    if (!subs.wotPlus) {
+        return;
+    }
+    if (partEnabled(cfg, 'wotPlusEnabled')) {
+        updateWotPlus(subs.wotPlus, now, cfg);
+    } else {
+        releaseWotPlus();
+    }
 }
 
 function start() {
@@ -317,4 +447,6 @@ export {
     hideCountdown,
     updateSubscription,
     COUNTER_CLASS,
+    ICON_LIT_CLASS,
+    ICON_PRO_CLASS,
 };

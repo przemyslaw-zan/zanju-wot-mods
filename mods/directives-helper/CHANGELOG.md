@@ -1,6 +1,10 @@
 Changelog
 =========
 
+## Unreleased
+
+- Fixed the window going under the garage's top bar while the Holiday Ops event is in the game.
+
 ## 1.0.8 (25 October 2026)
 
 - The window no longer takes one of the game's own garage views, so it can no longer block another mod, or be blocked by one.

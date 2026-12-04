@@ -45,6 +45,21 @@ def format_end_datetime(timestamp):
         return ''
 
 
+def format_end_time(timestamp):
+    """Format an epoch timestamp as a localized time of day, seconds included."""
+    try:
+        from gui.impl import backport
+        time_str = backport.getLongTimeFormat(timestamp)
+        if time_str:
+            return time_str
+    except Exception:
+        pass
+    try:
+        return time.strftime('%H:%M:%S', time.localtime(timestamp))
+    except Exception:
+        return ''
+
+
 def utc_offset_label(timestamp):
     """UTC offset designation (e.g. 'UTC+2') of the local zone at the given timestamp.
 
@@ -65,15 +80,26 @@ def utc_offset_label(timestamp):
     return 'UTC{0}{1}'.format(sign, hours)
 
 
-def end_datetime_text(expiry_timestamp):
-    """'<date> <time> UTC+X' display value for an end timestamp, or ''."""
-    formatted = format_end_datetime(expiry_timestamp)
+def _with_offset(formatted, timestamp):
     if not formatted:
         return ''
-    offset = utc_offset_label(expiry_timestamp)
+    offset = utc_offset_label(timestamp)
     if offset:
         return '{0} {1}'.format(formatted, offset)
     return formatted
+
+
+def end_datetime_text(expiry_timestamp):
+    """'<date> <time> UTC+X' display value for an end timestamp, or ''."""
+    return _with_offset(format_end_datetime(expiry_timestamp), expiry_timestamp)
+
+
+def end_time_text(expiry_timestamp):
+    """'<time> UTC+X' display value for an end timestamp, or ''.
+
+    For the WoT Plus tooltip, whose own line already shows the date.
+    """
+    return _with_offset(format_end_time(expiry_timestamp), expiry_timestamp)
 
 
 def ends_on_label():
@@ -81,8 +107,8 @@ def ends_on_label():
     return _loc('TOOLTIP_ENDS_ON')
 
 
-def end_text_if_running(expiry, now, is_active=True):
-    """End-time text for a subscription that is still running, or '' when it is not.
+def running_expiry(expiry, now, is_active=True):
+    """The expiry as an int while the subscription still runs, or None when it does not.
 
     The single rule behind both tooltips: a subscription counts as running only while the
     client reports it active *and* its expiry is still ahead. An expiry that has already
@@ -91,14 +117,26 @@ def end_text_if_running(expiry, now, is_active=True):
     reasoning the header countdown applies (see header_patch.js).
     """
     if not is_active:
-        return ''
+        return None
     try:
         expiry = int(expiry or 0)
     except (TypeError, ValueError):
-        return ''
+        return None
     if expiry <= now:
-        return ''
-    return end_datetime_text(expiry)
+        return None
+    return expiry
+
+
+def end_text_if_running(expiry, now, is_active=True):
+    """'<date> <time> UTC+X' for a subscription that still runs, or '' (see running_expiry)."""
+    expiry = running_expiry(expiry, now, is_active)
+    return end_datetime_text(expiry) if expiry is not None else ''
+
+
+def end_time_if_running(expiry, now, is_active=True):
+    """'<time> UTC+X' for a subscription that still runs, or '' (see running_expiry)."""
+    expiry = running_expiry(expiry, now, is_active)
+    return end_time_text(expiry) if expiry is not None else ''
 
 
 def build_header_payload():

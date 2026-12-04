@@ -5,10 +5,11 @@ requests the `ammunitionEmptySlot` tooltip type with the `#tooltips:header/premi
 alias, which `AmmunitionEmptyBlockTooltipData._packBlocks` turns into title/body text
 blocks. That type is a generic alias-driven carrier used by other UI too, so the hook
 appends the "Ends on" block only for the premium-buy alias, and only while Premium
-Account time is actually running.
+Account time is actually running and the Premium Account part of the mod is on (see config).
 """
 from __future__ import print_function, unicode_literals
 
+from . import config
 from .formatting import ends_on_label
 from .subscriptions import premium_ends_on
 
@@ -34,7 +35,7 @@ def install(logger):
 
     def _pack_blocks_with_end_time(self, *args, **kwargs):
         items = original(self, *args, **kwargs)
-        if not args or args[0] != _PREMIUM_BUY_ALIAS:
+        if not args or args[0] != _PREMIUM_BUY_ALIAS or not config.premium_enabled():
             return items
         try:
             value = premium_ends_on(logger)

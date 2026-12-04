@@ -254,6 +254,43 @@ class HangarChildTest(unittest.TestCase):
         mode._onLoading()
         self.assertIsNone(mode.getChildView(0x5A4E4448))
 
+    def test_attach_patches_a_class_once_when_two_pairs_name_it(self):
+        _install_modules()
+        _put_mode_module()
+        alias = types.ModuleType(str('zanju_test_modes.alias'))
+        alias.ModeHangar = _ModeHangar
+        _put_module('zanju_test_modes.alias', alias)
+        factory = hangar_child.make_factory(self.logger, 'zanju_test', [], ['a.js'], 'zanjuTest', lambda: 'data')
+        parents = [('zanju_test_modes.hangar', 'ModeHangar'), ('zanju_test_modes.alias', 'ModeHangar')]
+        patched = hangar_child.attach(self.logger, parents, 0x5A4E4448, factory, 'Test child')
+        self.assertEqual(patched, ['ModeHangar'])
+        self.assertEqual(len(hangar_child._state['patches']), 1)
+
+    def test_lobby_headers_hold_the_base_and_the_event_header(self):
+        # Holiday Ops replaces the base header on 2.4.2.1, also when the client cannot list it.
+        _install_modules()
+        self.assertEqual(hangar_child.lobby_headers(), [hangar_child.LOBBY_HEADER, hangar_child.HOLIDAY_OPS_HEADER])
+
+    def test_lobby_headers_add_each_header_class_that_the_client_registered(self):
+        _install_modules()
+
+        class EventHeader(object):
+            pass
+
+        class HolidayHeader(object):
+            pass
+
+        EventHeader.__module__ = str('zanju_test_event.header')
+        HolidayHeader.__module__ = str(hangar_child.HOLIDAY_OPS_HEADER[0])
+        HolidayHeader.__name__ = str(hangar_child.HOLIDAY_OPS_HEADER[1])
+        factory_module = sys.modules['gui.shared.system_factory']
+        factory_module.collectDynamicLobbyHeaderTypes = lambda: [(None, HolidayHeader), (None, EventHeader)]
+        self.assertEqual(hangar_child.lobby_headers(), [
+            hangar_child.LOBBY_HEADER,
+            hangar_child.HOLIDAY_OPS_HEADER,
+            ('zanju_test_event.header', 'EventHeader'),
+        ])
+
     def test_no_openwg_means_no_factory(self):
         _install_modules(with_openwg=False)
         self.assertIsNone(hangar_child.make_factory(self.logger, 'zanju_test', [], ['a.js'], 'zanjuTest',

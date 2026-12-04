@@ -1,2 +1,8 @@
 # Tooltips
 TOOLTIP_ENDS_ON: "Kończy się:"
+
+# Settings, in Mod Menu
+SETTING_PREMIUM: "Konto premium"
+TOOLTIP_PREMIUM_BODY: "Pokazuj pozostały czas na przycisku konta premium na górnym pasku garażu oraz dokładny czas zakończenia w jego podpowiedzi."
+SETTING_WOT_PLUS: "WoT Plus"
+TOOLTIP_WOT_PLUS_BODY: "Pokazuj pozostały czas na przycisku WoT Plus na górnym pasku garażu oraz czas zakończenia w jego podpowiedzi. Anulowana subskrypcja zachowuje podświetloną ikonę, bez ikony ostrzeżenia, aż do końca."

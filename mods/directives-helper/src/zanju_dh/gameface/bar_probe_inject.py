@@ -36,13 +36,16 @@ _DATA_PROPERTY = 'zanjuDhBarProbe'
 # loaded in both documents.
 _POS_ID = 0x5A4E4448
 
-# The bars: which edge of the screen each holds, its view class, and the class prefix of the
-# element that view sizes itself from. The header's is its App root, `useSyncSizeTexture(0,
-# 250)`. The footer's App root fills the whole view, and its `App_footer` element is the one with
-# `useSyncSizeTexture(250, 0)`.
+# The bars: which edge of the screen each holds, a function that returns its view classes, and
+# the class prefix of the element that view sizes itself from. The header's is its App root,
+# `useSyncSizeTexture(0, 250)`. The footer's App root fills the whole view, and its `App_footer`
+# element is the one with `useSyncSizeTexture(250, 0)`.
+#
+# An event can replace the header class, so the top bar takes each class in `lobby_headers`. On
+# 2.4.2.1 the Holiday Ops header replaces `LobbyHeader`, and its document has the same App root.
 _BARS = (
-    ('top', hangar_child.LOBBY_HEADER, 'App_'),
-    ('bottom', hangar_child.LOBBY_FOOTER, 'App_footer_'),
+    ('top', hangar_child.lobby_headers, 'App_'),
+    ('bottom', lambda: [hangar_child.LOBBY_FOOTER], 'App_footer_'),
 )
 
 _module_logger = logging.getLogger('zanju.directiveshelper')
@@ -78,14 +81,14 @@ def install(logger):
     The children share hangar_child with the window, so window_inject.uninstall removes them too.
     """
     hooked = []
-    for edge, parent, root_class in _BARS:
+    for edge, parents, root_class in _BARS:
         factory = hangar_child.make_factory(
             logger, _INJECT_NAME, [], [_MODULE_URL], _DATA_PROPERTY,
             lambda edge=edge, root_class=root_class: _BarDataModel(edge, root_class, logger))
         if factory is None:
             # window_inject already logged why, and the window cannot appear without the library.
             return False
-        if hangar_child.attach(logger, [parent], _POS_ID, factory, 'Bar probe'):
+        if hangar_child.attach(logger, parents(), _POS_ID, factory, 'Bar probe'):
             hooked.append(edge)
         else:
             logger.warning('Could not set up the %s bar probe. The window uses the screen edge on that side.', edge)

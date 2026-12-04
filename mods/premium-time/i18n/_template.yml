@@ -8,3 +8,13 @@
 # Tooltips
 # en: "Ends on:"
 TOOLTIP_ENDS_ON: ""
+
+# Settings, in Mod Menu. Each setting turns one part of the mod on or off. "WoT Plus" is the name of the subscription: use the name that the client shows in your language.
+# en: "Premium Account"
+SETTING_PREMIUM: ""
+# en: "Show the remaining time on the Premium Account button in the top bar of the garage, and the exact end time in its tooltip."
+TOOLTIP_PREMIUM_BODY: ""
+# en: "WoT Plus"
+SETTING_WOT_PLUS: ""
+# en: "Show the remaining time on the WoT Plus button in the top bar of the garage, and the end time in its tooltip. A cancelled subscription keeps the lit icon, with no warning icon, until it ends."
+TOOLTIP_WOT_PLUS_BODY: ""

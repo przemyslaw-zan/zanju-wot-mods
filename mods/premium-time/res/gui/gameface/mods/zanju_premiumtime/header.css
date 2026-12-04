@@ -1,0 +1,19 @@
+/* Zanju Premium Time: the Pro image for the WoT Plus icon of a Cancelled Pro subscription that
+   still runs. See header_patch.js.
+
+   The game adds its own Pro class only for an Active subscription, and that class name has a
+   build hash. Thus these rules copy the image rules of that class from the game's header.css,
+   with the same breakpoints. The two classes of ours make the rules stronger than the base
+   rules of the icon, which set the image of a Core subscription. */
+
+.zanju-pt-wotplus-lit.zanju-pt-wotplus-pro {
+    background-image: url('R.images.gui.maps.icons.subscription.wot_plus_pro_32x32');
+}
+
+.mediaLargeWidth .zanju-pt-wotplus-lit.zanju-pt-wotplus-pro {
+    background-image: url('R.images.gui.maps.icons.subscription.wot_plus_pro_48x48');
+}
+
+.media-upscale .zanju-pt-wotplus-lit.zanju-pt-wotplus-pro {
+    background-image: url('R.images.gui.maps.icons.subscription.wot_plus_pro_96x96');
+}

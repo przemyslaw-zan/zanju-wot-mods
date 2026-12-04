@@ -12,7 +12,7 @@ import logging
 import unittest
 
 from zanju_pt import subscriptions
-from zanju_pt.formatting import end_text_if_running
+from zanju_pt.formatting import end_text_if_running, end_time_if_running
 
 NOW = 1800000000  # no underscore separators: this runs on Python 2.7
 HOUR = 3600
@@ -67,6 +67,22 @@ class EndTextIfRunningTest(unittest.TestCase):
         )
 
 
+class EndTimeIfRunningTest(unittest.TestCase):
+    """The WoT Plus tooltip line obeys the same rule as the premium tooltip."""
+
+    def test_returns_the_time_for_a_future_expiry(self):
+        self.assertTrue(end_time_if_running(NOW + HOUR, NOW))
+
+    def test_returns_nothing_once_the_expiry_has_passed(self):
+        self.assertEqual(end_time_if_running(NOW - 1, NOW), '')
+
+    def test_returns_nothing_when_not_active(self):
+        self.assertEqual(end_time_if_running(NOW + HOUR, NOW, is_active=False), '')
+
+    def test_returns_nothing_for_a_missing_expiry(self):
+        self.assertEqual(end_time_if_running(None, NOW), '')
+
+
 class ReaderDegradationTest(unittest.TestCase):
     """Without a client the reader must stay quiet and empty, not raise."""
 
@@ -78,6 +94,10 @@ class ReaderDegradationTest(unittest.TestCase):
 
     def test_reader_reports_the_failure(self):
         subscriptions.premium_ends_on(self.logger)
+        self.assertEqual(len(self.logger.exceptions), 1)
+
+    def test_wot_plus_reader_returns_empty_without_a_client(self):
+        self.assertEqual(subscriptions.wot_plus_end_time(self.logger), '')
         self.assertEqual(len(self.logger.exceptions), 1)
 
 

@@ -25,9 +25,7 @@ attaches one.
 Two consequences that are easy to get wrong:
 
 - **Root views are never scanned.** Only `window.subViews` is walked, so a view whose model
-  is the document root (`window.model`) can never be reached this way. This is why the WoT
-  Plus tooltip needed a shadowed document shell instead (see
-  [WoT Plus Subscriptions](wot-plus-subscriptions.md)).
+  is the document root (`window.model`) can never be reached this way. A child view of the mod's own on that root view reaches the document. The WoT Plus tooltip of `premium-time` uses one (see [WoT Plus Subscriptions](wot-plus-subscriptions.md#a-child-view-in-the-tooltip)).
 - **One mod per sub-view.** `gf_mod_inject` always writes to the fixed field name
   `ModInjectModel`, so two mods targeting the same sub-view silently clobber each other,
   last writer wins. A widget that wants to coexist should keep a priority list of candidate
@@ -57,10 +55,10 @@ Our mods use these position IDs, each one the ASCII of a short name. Two childre
 
 | Mod | Parent | Position ID |
 | --- | --- | --- |
-| `directives-helper` | `LobbyHeader`, `LobbyFooter` (bar probe), `RandomHangar` and each mode garage (window) | `0x5A4E4448` (`ZNDH`) |
+| `directives-helper` | Each class in `hangar_child.lobby_headers()` and `LobbyFooter` (bar probe), `RandomHangar` and each mode garage (window) | `0x5A4E4448` (`ZNDH`) |
 | `campaign-tracker` | `RandomHangar` | `0x5A4E4354` (`ZNCT`) |
 | `crucible-tracker` | `RandomHangar` | `0x5A435254` (`ZCRT`) |
-| `premium-time` | `LobbyHeader` | `0x5A4E5054` (`ZNPT`) |
+| `premium-time` | Each class in `hangar_child.lobby_headers()` | `0x5A4E5054` (`ZNPT`) |
 
 `mods-common/hangar_child.py` holds both routes. `install` adds a child to `RandomHangar`: it tries the dynamic presenter list first and falls back to the patch. `attach` patches the `_onLoading` of any root view, from a list of (module, class) pairs, and skips a class that the client does not have. `make_factory` builds the child for both. A factory that raises breaks the build of the whole garage, because `ViewComponent._constructChild` logs and raises again, so every step inside the child catches its own errors.
 
@@ -75,6 +73,10 @@ Our mods use these position IDs, each one the ASCII of a short name. Two childre
 | `last_stand` | `last_stand.gui.impl.lobby.hangar_view.HangarView` |
 
 Each of them builds the same `MainMenuPresenter` and `VehicleMenuPresenter` as `RandomHangar`. `FunRandomHangar` inherits `_onLoading`, so `uninstall` deletes the patch there instead of putting a method back.
+
+**An event can replace the lobby header.** On 2.4.2.1, the client builds the header class that `DefaultLobbyHeaderHelper.getHeaderType` returns. That is the first class from `collectDynamicLobbyHeaderTypes()` whose check is true, or else `LobbyHeader`. The Holiday Ops event registers `holiday_ops.gui.impl.lobby.page.lobby_header.LobbyHeader` in its `preInit`, and its check is always true. This class is not a subclass of `LobbyHeader`. It has a document of its own, `mono/holiday_ops/hangar/header`, with the same `Premiums` buttons and the same class names.
+
+Thus a patch of `LobbyHeader` alone does nothing while the event package is in the game, and the mod logs no error. `hangar_child.lobby_headers()` returns the base header, the Holiday Ops header, and each class that the client registered. Give that list to `attach`.
 
 **A root view builds every child inside its `_onLoading`.** `ViewComponent._onLoading` calls `_initChildren`, which constructs each presenter, and each presenter builds its model. So the client's own sub-view models, such as `MainMenuModel`, are created while the root's `_onLoading` runs. `hangar_child.inside_patched_root()` is true in that time. `directives-helper` uses it for its fallback: the window claims a client sub-view with `view_claim` only in a garage root view that it has no child in, such as the garage of a mode that is new to the mod.
 
@@ -201,7 +203,7 @@ The bottom bar's stylesheet gives no height. The bar takes its height from its c
 
 ### Reading The Strips Live
 
-A widget in `main` cannot read the bar documents. `directives-helper` therefore puts a probe, `bar_probe.js`, into both of them. It takes none of their own sub-views: it adds a child of its own to `LobbyHeader` and to `LobbyFooter`, as in [Getting code into a document](#getting-code-into-a-document). Python tells each probe the class prefix of the element to measure. The probe adds the view position from `viewEnv.getViewGlobalPositionRem()` to the element's rectangle, and reports the strip in screen pixels with a command. Python passes each report on to the window's model, with the bar it came from. All three documents measured the same pixels per rem.
+A widget in `main` cannot read the bar documents. `directives-helper` therefore puts a probe, `bar_probe.js`, into both of them. It takes none of their own sub-views: it adds a child of its own to each header class in `hangar_child.lobby_headers()` and to `LobbyFooter`, as in [Getting code into a document](#getting-code-into-a-document). The Holiday Ops header of 2.4.2.1 has the same `App` root as `LobbyHeader`, so the probe measures it with no change. Python tells each probe the class prefix of the element to measure. The probe adds the view position from `viewEnv.getViewGlobalPositionRem()` to the element's rectangle, and reports the strip in screen pixels with a command. Python passes each report on to the window's model, with the bar it came from. All three documents measured the same pixels per rem.
 
 The reports come late. In the measured run the window placed itself, and the first reports arrived one second after that. Until then a widget has two choices: fixed limits copied from the stylesheets, or the screen edges alone. `directives-helper` uses the screen edges, so it keeps no client numbers to maintain. A window saved under a bar shows there for about a second, and then moves when the report arrives. If no report ever comes, the window loses only the protection from the bars. When a report arrives, move the widget only if it is outside the new limits.
 

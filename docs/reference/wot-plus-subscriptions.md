@@ -1,17 +1,10 @@
 # WoT Plus Subscriptions
 
-Reference notes on the renewable subscription (WoT Plus / WoT Plus Pro): its data model,
-how the client decides a subscription is active or cancelled, and how its lobby-header
-button and hover tooltip are built.
+Reference notes on the renewable subscription (WoT Plus / WoT Plus Pro). They cover its data model and how the client decides that a subscription is active or cancelled. They also cover how the client builds the lobby-header button and its hover tooltip, and what `premium-time` changes in them.
 
-Verified against WoT client **2.3.0.1 / 2.3.1.0** by decompiling the shipped scripts.
+The data model comes from the decompiled scripts of WoT client **2.3.0.1 / 2.3.1.0**. The notes on the header button and the tooltip come from the client code of **2.4.2.1**, and from measurements in game on that version.
 
-> **Why this page exists.** `premium-time` originally covered WoT Plus alongside Premium
-> Account: a countdown on the WoT Plus header button and an exact end time appended to its
-> hover tooltip. Both were removed — the subscription is niche, and the tooltip half in
-> particular carried ongoing maintenance cost (see [Cost of the tooltip
-> integration](#cost-of-the-tooltip-integration)). Everything needed to rebuild it is
-> recorded here.
+`premium-time` covered WoT Plus first, and then removed it, because its tooltip line needed a copy of a game file. See [Cost of the tooltip integration](#cost-of-the-tooltip-integration). The mod now covers WoT Plus again with a child view in the tooltip, which needs no copy.
 
 ## Data model
 
@@ -76,58 +69,56 @@ latter.
 | `expiryTime` | unix timestamp |
 | `isWotPlusEnabled` | whether the feature is visible at all |
 
-The button is rendered by the hangar header JS bundle
-(`mono/hangar/views/header/header.html/bundle.js`). Its label is **a bare text child** of
-`div[class*="Premiums_text"]` — unlike the Premium Account button, which nests its label in
-a `<span>`. Anything rewriting these labels must write into whichever node React owns the
-text of, or React's later updates land on a detached node; see the note in
-`header_patch.js`.
+The hangar header JS bundle (`mono/hangar/header/bundle.js`) renders the button as `div[data-test-id="wotPlus"]` with these children:
+
+| Child | Class | Content |
+| --- | --- | --- |
+| Icon | `Premiums_wotPlusImg_<hash>`, plus `Premiums_wotPlusImg__disabled_<hash>` unless the state is `Active`, plus `Premiums_wotPlusImg__pro_<hash>` for an `Active` Pro subscription | A background image |
+| Label | `Premiums_text_<hash>` | Bare text: "Manage" for `Active` and `Cancelled`, "Activate" for `Inactive` |
+| Alert icon | `Premiums_alertIcon_<hash>` | Only for `Cancelled` |
+
+The label is a bare text child, but the Premium Account button nests its label in a `<span>`. Code that rewrites a label must write into the node that React owns the text of, or React's later updates land on a detached node. See the note in `header_patch.js`.
+
+The icon is lit only for `Active`: the bundle computes `const N = state === Active`, and adds the grey class when `N` is false. Thus a `Cancelled` subscription with time left shows the grey icon of no subscription, with "Manage" and the alert icon. The code does not say why the client does this.
+
+The images come from the header's `header.css`, in three sizes: `wot_plus_32x32` by default, `wot_plus_48x48` under `.mediaLargeWidth`, and `wot_plus_96x96` under `.media-upscale`. The grey class and the Pro class swap in the `_disabled` and `wot_plus_pro_` images of the same sizes.
+
+### What `premium-time` changes
+
+- **Label.** For `Active` and `Cancelled`, the mod hides the label and shows a countdown to `expiryTime`. The state machine is the one of the Premium Account button: at zero, the counter holds `0s` until the client reports the subscription as not running. The countdown goes directly after the label, before the alert icon.
+- **Icon.** For `Cancelled` with `expiryTime` ahead, the mod removes the grey class and adds `zanju-pt-wotplus-lit`. For Pro, it adds `zanju-pt-wotplus-pro` too, because the Pro class of the client has a build hash. The mod's own `header.css` gives that class the Pro images, at the same breakpoints.
+- **Alert icon.** Under the same condition, the mod hides the alert icon with an inline `display: none`. The tooltip still shows "Canceled". The client's `Image` component sets the image and the size of the alert icon as inline style, but never `display`, and React changes only the style properties that it sets. Thus the inline `display` stays until React removes the icon. At zero, the mod shows the alert icon again.
+- **Giving the icon back.** React writes the class of the icon only when its own value changes. From `Cancelled` to `Active`, the value changes, and React's write removes the classes of the mod. From `Cancelled` to `Inactive`, the value stays the grey one, so React writes nothing. The mod then puts the grey class back itself.
 
 ## Hover tooltip
 
-The WoT Plus button opens a **param tooltip**: `useParamTooltip` raises a wulf view event
-that `createParamTooltipWindow` turns into a `ParamTooltipView` hosting the Gameface
-tooltips document, which renders the `wot_plus_header_widget` template from JSON params.
-`ParamTooltipModel` exposes `type`, `params` and `resId`; the template itself is fixed, so
-extra content has to be appended to the DOM on the JS side.
+The WoT Plus button opens a **param tooltip**: `useParamTooltip` raises a wulf view event that `createParamTooltipWindow` turns into a `ParamTooltipView`. The view hosts the Gameface tooltips document (`mono/hangar/tooltips`), which renders the `wot_plus_header_widget` template from JSON params. The params are the `wotPlus` model of the button, plus the bonus lists. `ParamTooltipModel` exposes `type`, `params` and `resId`. The template is fixed, so extra content must go into the DOM on the JS side.
 
-Two things make that awkward:
+The header column of the template shows the title and the state ("Active" or "Canceled"). For a subscription with an `expiryTime` and a type other than `None`, it also shows the line `Header_extendsOn_<hash>`. That line reads "Extends on {date}" for `Active` and "Expires on {date}" for `Cancelled`, with the date in the `ShortDate` format and no time of day.
 
-- **The OpenWG injector cannot reach it.** `gf_mod_inject` attaches a `ModInjectModel` that
-  the OpenWG bootstrap discovers by scanning `window.subViews`. The tooltip's content view
-  is the *document root* (`window.model`), which is never scanned. The workaround was to
-  ship a shadowed copy of the document shell,
-  `res/gui/gameface/_dist/production/mono/hangar/tooltips/tooltips.html`, with one extra
-  `<script type="module">` tag — VFS shadowing means a mod's `res/` file overrides the same
-  path inside the game's `gui-partN.pkg`.
-- **The model's type is set after creation.** `ParamTooltipModel` backs *every* param
-  tooltip, so data has to be attached to all of them (by wrapping `_initialize`) and the JS
-  side must gate on `type === 'wot_plus_header_widget'` and retry until the type appears.
+### A child view in the tooltip
+
+The tooltip's own view is the document root (`window.model`), and OpenWG scans only `window.subViews`. But `ParamTooltipView` takes a child view like any other view: `premium-time` patches `_onLoading`, and for the type `wot_plus_header_widget` it calls `setChildView(posId, child)`. The child carries the inject model and a data model with the end time, so OpenWG loads `wotplus_tooltip.js` into the tooltips document. The script adds a line with the time of day, such as "22:19:03 UTC+1", directly below the date line. The new line takes the class of the date line, so the two lines look the same.
+
+A probe build measured this route on client 2.4.2.1, over 21 openings of the tooltip in all states:
+
+- The tooltip took the child at `_onLoading` every time.
+- The script started about 170 ms after `_onLoading`. The content of the tooltip was already rendered then.
+- The window was 0×0 when the script started, in all 21 runs. The client gave the window its size after the line went in, so the height of the window included the line. The margin was small, about 16 ms.
+- The width of the window comes from the content of the client: 470 px for Core, 442 px for Pro, and 406 px with no subscription, at the resolution of the test. The text column starts at x = 146 px, so a line of the mod has 324 px. A longer line does not wrap: the window cuts it off at its right edge. Thus the mod shows only the time, and the client's line shows the date.
+- React left the line in place. It was still attached 2 s later.
 
 ### Cost of the tooltip integration
 
-The shadowed `tooltips.html` is a verbatim copy of a game file, so it must be re-diffed on
-**every client update**. This is not theoretical: 2.3.1.0 swapped the hangar `common.css`
-stylesheet for `perk.css` in that shell, and the stale copy would have overridden the real
-one — loading a stylesheet that no longer exists while dropping the live one, leaving
-unrelated hangar tooltips unstyled. A mod-caused regression in game UI the mod does not
-otherwise touch.
+The first version of the tooltip line used another route. A mod's `res/` file overrides the same path inside the game's `gui-partN.pkg`, so the mod shipped a copy of the document shell, `res/gui/gameface/_dist/production/mono/hangar/tooltips/tooltips.html`, with one extra `<script type="module">` tag. Because `ParamTooltipModel` backs every param tooltip, the data went on all of them, by a wrapper of `_initialize`, and the script waited for the type `wot_plus_header_widget`.
 
-## Rebuilding the feature
+The copy had to be compared with the game file again on **every client update**. This was not theoretical: 2.3.1.0 replaced the hangar `common.css` stylesheet with `perk.css` in that shell. The stale copy would have loaded a stylesheet that no longer exists and dropped the live one. Thus unrelated hangar tooltips would have had no style. The mod removed the line for that reason.
 
-1. Read the end time from `IWotPlusController.getExpiryTime()` and treat it as running only
-   while `state` is `Active` or `Cancelled` **and** the expiry is still ahead
-   (`formatting.end_text_if_running` already encodes that rule).
-2. For a header countdown, extend `header_patch.js` to also track
-   `subscriptions.wotPlus` — the state machine there is subscription-agnostic; it was
-   driven for both buttons before the removal.
-3. For a tooltip line, restore the shadowed shell plus a `ParamTooltipModel._initialize`
-   wrapper carrying a pre-formatted string, and budget for re-diffing the shell on every
-   client update.
+The child view needs no copy of a game file. It depends on these client details:
 
-Deleted implementation: `src/zanju_pt/gameface/tooltip_inject.py`,
-`res/gui/gameface/mods/zanju_premiumtime/tooltip_patch.js`, the shadowed `tooltips.html`,
-and `subscriptions.wot_plus_ends_on()` — recoverable from git history.
+- `ParamTooltipView._onLoading` and its `_tooltipType` attribute.
+- The `extendsOn` part of the class name of the date line.
+- The order of events: the script must run before the window gets its size. If a client update changes that order, the window can cut off its last line. The script writes a log line when the window already has a size as the line goes in.
 
 ## Testing without a subscription
 

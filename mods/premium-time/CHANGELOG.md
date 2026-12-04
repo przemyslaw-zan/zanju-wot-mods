@@ -1,6 +1,13 @@
 Changelog
 =========
 
+## Unreleased
+
+- Added support for WoT Plus: its header button shows the remaining time, and its tooltip shows the exact end time.
+- New settings: the Premium Account part and the WoT Plus part of the mod can each be turned off.
+- The download now ships Aslain's Mod Menu 2.1.12.
+- Fixed the header counter not showing while the Holiday Ops event is in the game.
+
 ## 1.0.4 (25 October 2026)
 
 - The counter no longer takes one of the game's own views of the top bar, so it can no longer block another mod, or be blocked by one.

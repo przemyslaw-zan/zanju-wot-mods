@@ -325,9 +325,7 @@ def _packBlocks_with_extra(self, *args, **kwargs):
 ```
 
 Worth knowing which side a given tooltip is on before planning any work: the Gameface *param*
-tooltip used by the WoT Plus button needs a shadowed copy of the document shell and re-diffing
-on every client update, while this costs one wrapped method. See
-[WoT Plus Subscriptions](wot-plus-subscriptions.md) for that comparison.
+tooltip used by the WoT Plus button needs a child view of the mod's own and a script that edits the DOM, while this costs one wrapped method. See [WoT Plus Subscriptions](wot-plus-subscriptions.md) for that comparison.
 
 ## Measured Layout Data
 

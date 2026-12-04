@@ -120,6 +120,22 @@ class EndDateTimeTextTest(FixedTimezoneTest):
         self.assertEqual(formatting.end_datetime_text('not-a-timestamp'), '')
 
 
+class EndTimeTextTest(FixedTimezoneTest):
+    """The time of day for the WoT Plus tooltip, whose own line shows the date."""
+    TZ = 'UTC'
+
+    def test_formats_the_time_with_seconds_and_the_offset(self):
+        timestamp = calendar.timegm((2026, 12, 6, 21, 19, 3, 0, 0, 0))
+        self.assertEqual(formatting.end_time_text(timestamp), '21:19:03 UTC+0')
+
+    def test_shows_no_date(self):
+        timestamp = calendar.timegm((2026, 12, 6, 21, 19, 3, 0, 0, 0))
+        self.assertNotIn('2026', formatting.format_end_time(timestamp))
+
+    def test_returns_empty_string_when_the_timestamp_cannot_be_formatted(self):
+        self.assertEqual(formatting.end_time_text('not-a-timestamp'), '')
+
+
 class EndsOnLabelTest(unittest.TestCase):
 
     def test_falls_back_to_the_key_without_a_translation_bundle(self):

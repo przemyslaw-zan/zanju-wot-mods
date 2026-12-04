@@ -10,8 +10,9 @@
       ]
     },
     "premium-time": {
-      "description": "Gameface runtime for Premium Time's header counter. No configurator chain: the mod has no settings.",
+      "description": "In-game settings window and Gameface runtime for Premium Time's header counters.",
       "artifactIds": [
+        "modmenu",
         "openwg_gameface"
       ]
     },
@@ -46,7 +47,7 @@
       "filename": "aslain.modmenu_2.1.12.wotmod",
       "downloadUrl": "https://github.com/Aslain/modmenu/releases/download/v2.1.12/aslain.modmenu_2.1.12.wotmod",
       "sha256": "a7bf18469dce72e6405ba4bd64dacef1476258a58cdac6c8973706a7b25bae60",
-      "notes": "In-game settings window for research-progress-bar, campaign-tracker and crucible-tracker. Needs OpenWG Gameface 1.1.6 or newer."
+      "notes": "In-game settings window for research-progress-bar, campaign-tracker, crucible-tracker and premium-time. Needs OpenWG Gameface 1.1.6 or newer."
     },
     "openwg_gameface": {
       "displayName": "OpenWG Gameface",

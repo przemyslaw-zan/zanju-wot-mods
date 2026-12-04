@@ -48,9 +48,13 @@ MODE_GARAGES = (
     ('fun_random.gui.impl.lobby.hangar.fun_random_hangar', 'FunRandomHangar'),
     ('last_stand.gui.impl.lobby.hangar_view', 'HangarView'),
 )
-# The lobby bars, `mono/hangar/header` and `mono/hangar/footer`.
+# The lobby bars, `mono/hangar/header` and `mono/hangar/footer`. An event can replace the header:
+# see `lobby_headers`.
 LOBBY_HEADER = ('gui.impl.lobby.page.lobby_header', 'LobbyHeader')
 LOBBY_FOOTER = ('gui.impl.lobby.page.lobby_footer', 'LobbyFooter')
+# The header of the Holiday Ops event on 2.4.2.1, in a document of its own,
+# `mono/holiday_ops/hangar/header`. It has the same buttons as the base header.
+HOLIDAY_OPS_HEADER = ('holiday_ops.gui.impl.lobby.page.lobby_header', 'LobbyHeader')
 
 # The route of `install`, the patches to undo, and how deep the code is inside a patched
 # `_onLoading` now.
@@ -103,22 +107,54 @@ def install(logger, pos_id, inject_name, styles, modules, data_property, make_da
     return route
 
 
+def lobby_headers():
+    """The (module, class) pairs of each lobby header that the client can build, for `attach`.
+
+    The client builds the class that `DefaultLobbyHeaderHelper.getHeaderType` returns: the first
+    class from `collectDynamicLobbyHeaderTypes()` whose check is true, or else `LobbyHeader`. On
+    2.4.2.1, the Holiday Ops event registers a header class of its own, and its check is always
+    true. Thus the client does not build `LobbyHeader` while the event package is in the game.
+    The list holds the classes known on 2.4.2.1, and the classes that the client registered.
+    """
+    pairs = [LOBBY_HEADER, HOLIDAY_OPS_HEADER]
+    try:
+        from gui.shared.system_factory import collectDynamicLobbyHeaderTypes
+        registered = list(collectDynamicLobbyHeaderTypes())
+    except Exception:
+        registered = []
+    for entry in registered:
+        try:
+            header_class = entry[1]
+            pair = (header_class.__module__, header_class.__name__)
+        except Exception:
+            continue
+        if pair not in pairs:
+            pairs.append(pair)
+    return pairs
+
+
 def attach(logger, parents, pos_id, factory, label):
     """Add a child from `factory` to every root view of `parents`, on each of its loads.
 
-    `parents` holds (module, class) pairs. A parent that the client does not have is skipped.
-    `label` names the child in the log. Returns the names of the classes patched.
+    `parents` holds (module, class) pairs. A parent that the client does not have is skipped, and
+    a class that two pairs name is patched once. `label` names the child in the log. Returns the
+    names of the classes patched.
     """
     patched = []
+    seen = []
     for module_path, class_name in parents:
         parent_class = _import_class(module_path, class_name)
         if parent_class is None:
-            logger.info('%s: the client has no %s; skipping it', label, class_name)
+            logger.info('%s: the client has no %s.%s; skipping it', label, module_path, class_name)
             continue
+        if parent_class in seen:
+            continue
+        seen.append(parent_class)
         _patch_on_loading(parent_class, pos_id, factory, label, logger)
         patched.append(class_name)
     if patched:
-        logger.info('%s at %s in %s', label, hex(pos_id), ', '.join(patched))
+        logger.info('%s at %s in %s', label, hex(pos_id),
+                    ', '.join('{0}.{1}'.format(cls.__module__, cls.__name__) for cls in seen))
     return patched
 
 
