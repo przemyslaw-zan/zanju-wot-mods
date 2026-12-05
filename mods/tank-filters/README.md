@@ -16,7 +16,7 @@ The second row has various categories, which exclude all non-matching vehicles:
 - **More credits** — Premium vehicles that earn more credits.
 - **Preferential matchmaking** — vehicles with preferential matchmaking.
 - **Locked customization** — vehicles with permanently locked customization.
-- **Rental vehicles only** — rental vehicles. The button shows only when there are rental vehicles in the garage.
+- **Rental vehicles only** — rental vehicles. This also turns on the Rental vehicles filter of the game. The button shows only when there are rental vehicles in the garage.
 
 ## Translations
 
