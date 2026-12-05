@@ -35,6 +35,12 @@
         "modmenu",
         "openwg_gameface"
       ]
+    },
+    "tank-filters": {
+      "description": "Gameface runtime for the filter buttons in the carousel filter popup. No configurator chain: the mod has no settings.",
+      "artifactIds": [
+        "openwg_gameface"
+      ]
     }
   },
   "artifacts": {

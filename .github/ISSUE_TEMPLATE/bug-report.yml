@@ -20,6 +20,7 @@ body:
         - Premium Time
         - Research Progress Bar
         - Salvo Reticle Fix
+        - Tank Filters
         # /mod-list
     validations:
       required: true

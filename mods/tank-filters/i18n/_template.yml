@@ -1,0 +1,40 @@
+# Auto-generated translation template -- regenerate with `zwm lint i18n`; do not edit by hand.
+#
+# To start a new language, copy this file to `<language-code>.yml` (the code the WoT client
+# uses: `pl`, `de`, `fr`, `ru`, ...) and fill in the values. Each key's English source text is
+# in the `# en:` comment above it. Keys left empty ("") simply fall back to English in-game,
+# so partial translations are fine.
+
+# Buttons in the "Special" section of the filter popup of the garage carousel. Each button has a tooltip: a title and a text. Use the words that the client shows in your language for research, Upgrades, field modifications, Elite Rewards, Premium vehicles, credits, customization and rental vehicles.
+# en: "Incomplete research"
+FILTER_RESEARCH_TITLE: ""
+# en: "Show only vehicles with modules or vehicles that are not researched yet."
+FILTER_RESEARCH_BODY: ""
+# en: "Incomplete Upgrades"
+FILTER_UPGRADES_TITLE: ""
+# en: "Show only Tier XI vehicles whose Upgrades are not complete."
+FILTER_UPGRADES_BODY: ""
+# en: "Incomplete field modifications"
+FILTER_FIELD_MODS_TITLE: ""
+# en: "Show only Tier VI–X vehicles whose field modifications are available but not complete."
+FILTER_FIELD_MODS_BODY: ""
+# en: "Incomplete Elite Rewards"
+FILTER_ELITE_REWARDS_TITLE: ""
+# en: "Show only elite Tier XI vehicles with Elite Rewards that are not received yet."
+FILTER_ELITE_REWARDS_BODY: ""
+# en: "More credits"
+FILTER_MORE_CREDITS_TITLE: ""
+# en: "Show only Premium vehicles that earn more credits."
+FILTER_MORE_CREDITS_BODY: ""
+# en: "Preferential matchmaking"
+FILTER_PREFERENTIAL_TITLE: ""
+# en: "Show only vehicles with preferential matchmaking."
+FILTER_PREFERENTIAL_BODY: ""
+# en: "Locked customization"
+FILTER_LOCKED_CUSTOMIZATION_TITLE: ""
+# en: "Show only vehicles with permanently locked customization."
+FILTER_LOCKED_CUSTOMIZATION_BODY: ""
+# en: "Rental vehicles only"
+FILTER_RENTAL_TITLE: ""
+# en: "Show only rental vehicles. This also turns on the Rental vehicles filter of the game."
+FILTER_RENTAL_BODY: ""

@@ -85,6 +85,19 @@ Source repository for World of Tanks mods, build tooling, and game-facing techni
       Reticle fix for twin-gun vehicles in Salvo Fire mode, showing true dispersion.
     </td>
   </tr>
+  <tr>
+    <td width="1%">
+      <a href="mods/tank-filters/README.md"><b>Zanju's&nbsp;Tank&nbsp;Filters</b></a>
+    </td>
+    <td>
+      <a href="https://github.com/przemyslaw-zan/zanju-wot-mods/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/przemyslaw-zan/zanju-wot-mods?filter=TF%40*&amp;color=green&amp;style=flat"></a>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      Extends the tank filters available in the garage, with filters such as incomplete research, field modifications and Elite Rewards.
+    </td>
+  </tr>
 </table>
 
 ## Translations
@@ -98,6 +111,7 @@ Source repository for World of Tanks mods, build tooling, and game-facing techni
 | 🧩 [Directives Helper](mods/directives-helper/README.md) | 🟢 [10/10](mods/directives-helper/i18n/pl.yml) | 🟢 [10/10](mods/directives-helper/i18n/ru.yml) | 🔴 0/10 | 🟢 [10/10](mods/directives-helper/i18n/zh_cn.yml) |
 | 🧩 [Premium Time](mods/premium-time/README.md) | 🟢 [5/5](mods/premium-time/i18n/pl.yml) | 🟡 [1/5](mods/premium-time/i18n/ru.yml) | 🔴 0/5 | 🟡 [1/5](mods/premium-time/i18n/zh_cn.yml) |
 | 🧩 [Research Progress Bar](mods/research-progress-bar/README.md) | 🟢 [83/83](mods/research-progress-bar/i18n/pl.yml) | 🟢 [83/83](mods/research-progress-bar/i18n/ru.yml) | 🔴 0/83 | 🟢 [83/83](mods/research-progress-bar/i18n/zh_cn.yml) |
+| 🧩 [Tank Filters](mods/tank-filters/README.md) | 🟢 [16/16](mods/tank-filters/i18n/pl.yml) | 🔴 0/16 | 🔴 0/16 | 🔴 0/16 |
 | 📖 [*shared strings*](mods-common/i18n/) | 🟢 [8/8](mods-common/i18n/pl.yml) | 🟢 [8/8](mods-common/i18n/ru.yml) | 🔴 0/8 | 🟢 [8/8](mods-common/i18n/zh_cn.yml) |
 
 <!-- /translation-coverage -->

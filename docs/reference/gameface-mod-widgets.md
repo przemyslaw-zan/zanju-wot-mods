@@ -59,6 +59,7 @@ Our mods use these position IDs, each one the ASCII of a short name. Two childre
 | `campaign-tracker` | `RandomHangar` | `0x5A4E4354` (`ZNCT`) |
 | `crucible-tracker` | `RandomHangar` | `0x5A435254` (`ZCRT`) |
 | `premium-time` | Each class in `hangar_child.lobby_headers()` | `0x5A4E5054` (`ZNPT`) |
+| `tank-filters` | `RandomHangar` | `0x5A4E5446` (`ZNTF`) |
 
 `mods-common/hangar_child.py` holds both routes. `install` adds a child to `RandomHangar`: it tries the dynamic presenter list first and falls back to the patch. `attach` patches the `_onLoading` of any root view, from a list of (module, class) pairs, and skips a class that the client does not have. `make_factory` builds the child for both. A factory that raises breaks the build of the whole garage, because `ViewComponent._constructChild` logs and raises again, so every step inside the child catches its own errors.
 
