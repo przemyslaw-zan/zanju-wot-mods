@@ -1,9 +1,10 @@
 Changelog
 =========
 
-## Unreleased
+## 1.0.9 (5 December 2026)
 
 - Fixed the window going under the garage's top bar while the Holiday Ops event is in the game.
+- Updated for World of Tanks 2.4.2.1.
 
 ## 1.0.8 (25 October 2026)
 

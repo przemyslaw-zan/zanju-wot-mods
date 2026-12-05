@@ -1,9 +1,10 @@
 Changelog
 =========
 
-## Unreleased
+## 1.3.4 (5 December 2026)
 
 - Updated Russian translation.
+- Updated for World of Tanks 2.4.2.1.
 
 ## 1.3.3 (12 November 2026)
 

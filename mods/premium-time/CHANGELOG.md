@@ -1,12 +1,13 @@
 Changelog
 =========
 
-## Unreleased
+## 1.1.0 (5 December 2026)
 
 - Added support for WoT Plus: its header button shows the remaining time, and its tooltip shows the exact end time.
 - New settings: the Premium Account part and the WoT Plus part of the mod can each be turned off.
 - The download now ships Aslain's Mod Menu 2.1.12.
 - Fixed the header counter not showing while the Holiday Ops event is in the game.
+- Updated for World of Tanks 2.4.2.1.
 
 ## 1.0.4 (25 October 2026)
 
