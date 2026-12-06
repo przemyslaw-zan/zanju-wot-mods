@@ -25,6 +25,7 @@ _COMMANDS = {
     "fetch-companion-artifacts": "fetch_companion_artifacts",
     "update-companion-manifest": "update_companion_manifest",
     "update-wot-version-manifest": "update_wot_version_manifest",
+    "wgmods": "wgmods",
 }
 
 

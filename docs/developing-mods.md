@@ -154,6 +154,28 @@ Fresh log plus redeploy:
 zwm cycle --fresh-log research-progress-bar
 ```
 
+## Publishing On wgmods.net
+
+`zwm wgmods` copies the mods to [wgmods.net](https://wgmods.net/), the official mod portal. It runs on your machine only, because the site has no API keys and the command uses the session of your browser. For each mod, it does these steps:
+
+- It uploads the version in `meta.xml` if the site does not have that version. Build the zip file first with `zwm build <mod>`. A new version goes to review.
+- It makes the mod page agree with the repository. The name comes from `meta.xml`, and the description comes from the README part before its first `##` heading, with links to GitHub at the end. The installation steps come from the "Install A Mod" section of [Installing Mods](installing-mods.md), and the changelogs from `CHANGELOG.md`. A change to the mod page does not go to review.
+- It writes the state of the mod and the moderator comments to `.tmp/wgmods/<mod>.md`.
+
+The command sends its changes immediately. It has no dry run.
+
+```powershell
+zwm wgmods --all
+zwm wgmods directives-helper --comment "A note to the moderator about this version."
+zwm wgmods directives-helper --mark-read
+```
+
+On the first run, the command asks for the `sessionid` cookie of wgmods.net, and shows how to copy it from the browser. It keeps the cookie in `.tmp/wgmods/session.txt` until the site rejects it. To give a new cookie, add `--relogin`.
+
+To publish a new mod, upload its first version on the site by hand, with the name from `meta.xml`. The next run finds the mod by that name and adds its ID to `tools/wgmods_manifest.json`. Then it fills in the mod page, also while the first version is in review.
+
+`<mod>.md` shows the full text of the new moderator comments only. After you process them, run `zwm wgmods <mod> --mark-read`. The full text of all comments stays in `.tmp/wgmods/<mod>.json`.
+
 ## Repository Conventions
 
 - Keep a thin top-level `mod_*.py` bootstrap in `src/`.

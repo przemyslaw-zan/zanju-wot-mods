@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "mods": {
+    "campaign-tracker": 7874,
+    "crucible-tracker": 8073,
+    "directives-helper": 7815,
+    "premium-time": 7800,
+    "research-progress-bar": 7691,
+    "salvo-reticle-fix": 7860,
+    "tank-filters": 8297
+  }
+}
