@@ -1,6 +1,10 @@
 Changelog
 =========
 
+## 1.1.1 (7 December 2026)
+
+- The download now ships Aslain's Mod Menu 2.1.21, in place of 2.1.12.
+
 ## 1.1.0 (5 December 2026)
 
 - Added support for WoT Plus: its header button shows the remaining time, and its tooltip shows the exact end time.

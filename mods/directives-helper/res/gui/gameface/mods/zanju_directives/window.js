@@ -654,16 +654,54 @@ function applyHeaderWarning(root, warn) {
     }
 }
 
+// The root carries two independent states as classes, so each setter writes both.
+function applyRootClass(root) {
+    root.className = 'zanju-dh-root'
+        + (root._zanjuDhFolded ? ' zanju-dh-folded' : '')
+        + (root._zanjuDhLocked ? ' zanju-dh-locked' : '');
+}
+
 function applyFolded(root, folded) {
-    if (folded) {
-        root.className = 'zanju-dh-root zanju-dh-folded';
-    } else {
-        root.className = 'zanju-dh-root';
-    }
+    root._zanjuDhFolded = Boolean(folded);
+    applyRootClass(root);
     const toggle = root.querySelector('.zanju-dh-fold');
     if (toggle) {
         toggle.textContent = folded ? '+' : '−';
     }
+}
+
+// Set while the game does not let the vehicle setup change, for example after Ready in a
+// platoon. The game greys out its own loadout panel then, and the stylesheet fades this window
+// to match. See loadout_panel.py.
+function applyLocked(root, locked) {
+    const value = Boolean(locked);
+    if (root._zanjuDhLocked === value) {
+        return;
+    }
+    root._zanjuDhLocked = value;
+    applyRootClass(root);
+}
+
+// The command that a click on this target sends to Python, as [name, argument], or null.
+//
+// A locked window sends no command that changes the vehicle: fitting a directive, buying one
+// from its tile, or auto-resupply. "Show unowned" is a setting of this window, so it still works.
+// Python checks the lock again, because this copy of it can be one push behind.
+function commandFor(root, target) {
+    if (target._zanjuDhShowUnowned !== undefined) {
+        return ['setShowUnowned', { showUnowned: target._zanjuDhShowUnowned }];
+    }
+    if (root._zanjuDhLocked) {
+        return null;
+    }
+    if (target._zanjuDhAutoToggle) {
+        return ['toggleAutoResupply', {}];
+    }
+    if (target._zanjuDhBuy) {
+        // Owning none of it, so there is nothing to fit: open the game's buy dialog.
+        return ['buy', { intCD: target._zanjuDhIntCD }];
+    }
+    return ['equip', { intCD: target._zanjuDhIntCD }];
 }
 
 function clickTargetFrom(node) {
@@ -702,20 +740,10 @@ function bindTileClicks(data) {
         }
         // Every action goes through the game's own processors on the Python side, which push a
         // fresh snapshot when they finish; the window renders that rather than guessing here.
-        if (target._zanjuDhAutoToggle) {
-            invokeCommand(data, 'toggleAutoResupply', {});
-            return;
+        const command = commandFor(root, target);
+        if (command) {
+            invokeCommand(data, command[0], command[1]);
         }
-        if (target._zanjuDhShowUnowned !== undefined) {
-            invokeCommand(data, 'setShowUnowned', { showUnowned: target._zanjuDhShowUnowned });
-            return;
-        }
-        if (target._zanjuDhBuy) {
-            // Owning none of it, so there is nothing to fit: open the game's buy dialog.
-            invokeCommand(data, 'buy', { intCD: target._zanjuDhIntCD });
-            return;
-        }
-        invokeCommand(data, 'equip', { intCD: target._zanjuDhIntCD });
     }, true);
 }
 
@@ -945,6 +973,7 @@ function tick() {
     if (!root._zanjuDhPositioned) {
         scheduleTick();
     }
+    applyLocked(root, unwrap(data.locked) === true);
 
     const raw = unwrap(data.snapshot);
     if (raw === lastSnapshotJson) {
@@ -998,9 +1027,11 @@ if (typeof window !== 'undefined' && window.subViews) {
 export {
     applyFolded,
     applyHeaderWarning,
+    applyLocked,
     applyWidth,
     clampPosition,
     clampWidth,
+    commandFor,
     isWithin,
     applyPosition,
     boundingBox,

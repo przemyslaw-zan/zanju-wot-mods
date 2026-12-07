@@ -43,6 +43,10 @@ AVAILABLE_PAID_RESTART = 'paidRestart'
 # first, and so does the card.
 DIFFICULTIES = {1: 'hard', 2: 'medium', 3: 'easy'}
 
+# The form of the battle transport (see transport). A battle does not use a transport of another
+# version. Version 2 added the end of the series and the arena of the battle that it opened.
+TRANSPORT_VERSION = 2
+
 # The result keys that the battle panel counts while the battle runs, each from a client event
 # (see battle_session). The client has no figure for a key outside this set until the battle
 # results arrive, so a condition on such a key shows its text and no progress.
@@ -395,6 +399,33 @@ def vehicle_fits(levels, level, min_level=MIN_VEHICLE_LEVEL):
     return level >= min_level
 
 
+def stale_transport(data, account_dbid, now, from_file, arena_id):
+    """Why the transport cannot stand for the mission of this battle, or None when it can.
+
+    `now` is the server time in seconds, the clock of `endTime`. `arena_id` is the unique ID of
+    the arena of this battle. A transport with no active series is not stale: battle_mismatch
+    gives the reason for it.
+
+    The copy in memory comes from a garage of this session, which writes it again on each
+    change. The file is the copy for a reconnect after a restart of the client, and no garage of
+    this session confirmed it. Thus a file counts only for the battle that it opened the panel in
+    (see transport.bind). A file that the garage wrote counts for no battle.
+    """
+    active = (data or {}).get('active')
+    if not active:
+        return None
+    if data.get('version') != TRANSPORT_VERSION:
+        return 'transport version {0}, not {1}'.format(data.get('version'), TRANSPORT_VERSION)
+    if not account_dbid or data.get('accountDBID') != account_dbid:
+        return 'the transport of account {0}'.format(data.get('accountDBID'))
+    end = active.get('endTime') or 0
+    if end and now is not None and now >= end:
+        return 'the Crucible ended'
+    if from_file and (arena_id is None or data.get('arena') != arena_id):
+        return 'the file is not the transport of this battle'
+    return None
+
+
 def battle_mismatch(active, bonus_type, level):
     """Why this battle cannot count for the mission of the transport, or None when it can.
 
@@ -675,12 +706,14 @@ def transport(snapshot, conditions, account_dbid, saved_at):
         return None
     pre = pre_battle(conditions or [])
     return {
-        'version': 1,
+        'version': TRANSPORT_VERSION,
         'accountDBID': account_dbid,
         'savedAt': saved_at,
         'active': {
             'id': active.get('id'),
             'name': active.get('name'),
+            # The server time of the end of the series, or 0 when the client gives none.
+            'endTime': active.get('endTime') or 0,
             'stage': active.get('stage'),
             'total': active.get('total'),
             'shields': active.get('shields'),

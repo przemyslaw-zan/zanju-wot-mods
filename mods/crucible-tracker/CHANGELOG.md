@@ -1,6 +1,11 @@
 Changelog
 =========
 
+## 1.3.3 (7 December 2026)
+
+- Fixed the battle panel showing an old Crucible mission after a client restart. The panel now shows a saved mission only when it can confirm that the mission belongs to the battle.
+- The download now ships Aslain's Mod Menu 2.1.21, in place of 2.1.12.
+
 ## 1.3.2 (5 December 2026)
 
 - The banner is now grey when all Crucibles are complete.

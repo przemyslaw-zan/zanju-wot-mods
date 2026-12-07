@@ -23,12 +23,20 @@ Delete this section when it passes, and move any finding into the reference.
 See [Crucible](docs/reference/crucible.md#in-battle) for what the battle panel counts and what was measured.
 
 - A reconnect into a battle: the panel must show the conditions with no figures, and the log must say `a reconnect, so the counters are off`. No battle has dropped yet.
+- A reconnect after a client restart: the panel must open from the file, and the log must say `transport from the file` and `a reconnect, so the counters are off`. Also, the log of the first entry must say `Battle transport written for arena`. No such reconnect has happened yet.
 - More award rules in `AWARD_RULES` of `crucible.py`, when a mission asks for an award other than High Caliber, Top Gun, Fighter or Duelist. Each rule needs the terms of the award from the player, and the record name from `DB_ID_TO_RECORD`.
 - Spotted enemies: compare `spotted` in the totals of `Battle panel at the end:` with "Spotted" in the detailed battle results. Any battle with the panel open shows it.
 - Critical hits: compare `critsCount` in the same totals with "Critical hits" in the detailed battle results.
 - Duelist: a real mission must show that the server counts the kills of enemies that damaged the player, also when the damage came after the kill.
 - Kills of different classes: only a mission with more kills than classes, such as 3 kills of 2 classes, can show the rule of the server. The panel expects at least that many kills that cover at least that many classes.
 - Whether the server checks "within the view range of your vehicle" against the capped view range, as the panel does. Only a real mission that the hits beyond the range decide can show it.
+
+## Directives Helper: Open Checks
+
+See [When the window is locked](docs/reference/directives-and-battle-boosters.md#when-the-window-is-locked) for the lock.
+
+- Ready in a platoon: the window must fade when the loadout panel of the game greys out. A click on a tile or on the auto-resupply box must do nothing. The log must say `Vehicle setup locked: True`, then `Vehicle setup locked: False` after Not Ready.
+- A tile that shows a directive after the last copy is gone: a click must open the purchase dialog and spend nothing. The log must say `is not in the depot`. The window refreshes on each depot change, so this needs a stale window, which is rare.
 
 ## Testing Backlog
 

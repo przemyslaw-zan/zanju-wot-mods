@@ -394,6 +394,63 @@ class SkillGainTest(unittest.TestCase):
         self.assertEqual(collector.skill_gain_from_level(250), 0)
 
 
+class FakeSetupLayouts(object):
+    """Stands in for the loadouts of a vehicle: the directives in any of its loadouts."""
+
+    def __init__(self, int_cds=(), broken=False):
+        self._int_cds = frozenset(int_cds)
+        self._broken = broken
+
+    def isInSetup(self, item):
+        if self._broken:
+            raise RuntimeError('no layouts')
+        return item.intCD in self._int_cds
+
+
+class FakeBattleBoosters(object):
+
+    def __init__(self, setup_layouts):
+        self.setupLayouts = setup_layouts
+
+
+class FakeLoadoutVehicle(object):
+    """Stands in for the vehicle in the garage, for its loadouts only."""
+
+    def __init__(self, in_setup=(), broken=False):
+        self.battleBoosters = FakeBattleBoosters(FakeSetupLayouts(in_setup, broken))
+
+
+class NeedsPurchaseTest(unittest.TestCase):
+    """The client's install processor buys a directive that is neither in the depot nor in a
+    loadout of the vehicle, with no dialog. The window must open the game's dialog instead."""
+
+    def test_a_copy_in_the_depot_costs_nothing(self):
+        booster = FakeBooster(1, 'Improved Aiming', 2)
+        self.assertFalse(collector.needs_purchase(booster, FakeLoadoutVehicle()))
+
+    def test_an_empty_depot_buys_a_copy(self):
+        # The tile can still show the last copy after a battle in another vehicle used it.
+        booster = FakeBooster(1, 'Improved Aiming', 0)
+        self.assertTrue(collector.needs_purchase(booster, FakeLoadoutVehicle()))
+
+    def test_a_copy_in_the_other_loadout_costs_nothing(self):
+        # The processor moves it from the other loadout of the same vehicle.
+        booster = FakeBooster(1, 'Improved Aiming', 0)
+        self.assertFalse(collector.needs_purchase(booster, FakeLoadoutVehicle(in_setup=[1])))
+
+    def test_a_copy_of_another_directive_in_a_loadout_does_not_count(self):
+        booster = FakeBooster(1, 'Improved Aiming', 0)
+        self.assertTrue(collector.needs_purchase(booster, FakeLoadoutVehicle(in_setup=[2])))
+
+    def test_an_unreadable_loadout_counts_as_a_purchase(self):
+        booster = FakeBooster(1, 'Improved Aiming', 0)
+        self.assertTrue(collector.needs_purchase(booster, FakeLoadoutVehicle(broken=True)))
+
+    def test_no_vehicle_counts_as_a_purchase(self):
+        booster = FakeBooster(1, 'Improved Aiming', 0)
+        self.assertTrue(collector.needs_purchase(booster, None))
+
+
 class ResupplyWarningTest(unittest.TestCase):
     """Fitting the last copy is the one case where leaving auto-resupply on spends money:
     with nothing left in the depot the client buys a replacement after the battle."""

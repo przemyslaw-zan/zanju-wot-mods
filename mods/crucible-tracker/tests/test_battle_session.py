@@ -165,6 +165,8 @@ class _Client(object):
 
     def __init__(self, bonus_type=1, level=8):
         self.time = 900.0
+        # The server UTC time, the clock of the end of a series. The battle clock is another one.
+        self.utc = 1792000000.0
         self.health = {PLAYER_VEHICLE: 1500}
         self.positions = {PLAYER_VEHICLE: _Vector(0, 0, 0), ENEMY: _Vector(250, 0, 0)}
         vehicles = {
@@ -220,7 +222,8 @@ class _Client(object):
         _module('helpers', dependency=_Ns(instance=instance),
                 i18n=_Ns(makeString=lambda key: CLIENT_TEXTS.get(key, 'OR'),
                          doesTextExist=lambda key: key in CLIENT_TEXTS),
-                getClientLanguage=lambda: 'en')
+                getClientLanguage=lambda: 'en',
+                time_utils=_Ns(getServerUTCTime=lambda: client.utc))
         _module('skeletons.gui.battle_session', IBattleSessionProvider=IBattleSessionProvider)
         _module('skeletons.gui.challenges', IChallengesController=IChallengesController)
         _module('dossiers2.custom.records', DB_ID_TO_RECORD={228: ('achievements', 'mainGun'),
@@ -259,10 +262,10 @@ class _Triggers(object):
             listener.onTriggerActivated(dict(params))
 
 
-def _transport(conditions, rows):
+def _transport(conditions, rows, end_time=0):
     mission = {'questID': 'challenge:56:1', 'group': 'and', 'rows': rows, 'levels': [6, 7, 8, 9, 10, 11]}
     series = {'id': 56, 'name': 'Spark', 'difficulty': 3, 'attempts': 4, 'allowedCompletions': 1, 'questCount': 3,
-              'progress': {'quests': 1, 'attempts': 4, 'wins': 0}, 'isActive': True, 'endTime': 0,
+              'progress': {'quests': 1, 'attempts': 4, 'wins': 0}, 'isActive': True, 'endTime': end_time,
               'expiringSoon': False, 'restartPrice': {}, 'restartCostText': '', 'freeRestarts': 0}
     snapshot = crucible.build_snapshot(True, [series], mission, 8)
     return crucible.transport(snapshot, conditions, ACCOUNT, 1792103120)
@@ -356,6 +359,47 @@ class BattleSessionTest(unittest.TestCase):
         client.install()
         battle_session._on_page_populated()
         self.assertIsNone(battle_session._state['session'])
+
+    def _open_from_file(self, data):
+        """A battle after a restart of the client: no garage of this session wrote a copy in memory."""
+        transport.save(ACCOUNT, data, self.logger)
+        transport._remembered.clear()
+        client = _Client()
+        client.install()
+        battle_session._on_page_populated()
+        return battle_session._state['session']
+
+    def test_the_first_entry_binds_the_file_to_the_arena(self):
+        self._open(_Client())
+        self.assertEqual(transport.load(ACCOUNT, self.logger)['arena'], ARENA)
+        self.assertTrue(any('Battle transport written for arena' in line for line in self.logger.lines))
+
+    def test_after_a_restart_the_file_of_this_battle_opens_the_panel(self):
+        self.assertIsNotNone(self._open_from_file(dict(_transport(EARLY_DAMAGE, EARLY_ROWS), arena=ARENA)))
+        self.assertEqual(self.logger.exceptions, [])
+
+    def test_after_a_restart_a_file_of_another_battle_opens_nothing(self):
+        self.assertIsNone(self._open_from_file(dict(_transport(EARLY_DAMAGE, EARLY_ROWS), arena=ARENA + 1)))
+        self.assertTrue(any('not the transport of this battle' in line for line in self.logger.lines))
+
+    def test_after_a_restart_a_file_from_the_garage_opens_nothing(self):
+        # The garage cannot know which battle a reconnect enters, so its file has no arena.
+        self.assertIsNone(self._open_from_file(_transport(EARLY_DAMAGE, EARLY_ROWS)))
+        self.assertEqual(_Panel.instances, [])
+
+    def test_after_a_restart_a_file_of_an_older_version_opens_nothing(self):
+        self.assertIsNone(self._open_from_file(dict(_transport(EARLY_DAMAGE, EARLY_ROWS), arena=ARENA, version=1)))
+        self.assertTrue(any('transport version 1' in line for line in self.logger.lines))
+
+    def test_a_series_that_ended_opens_nothing(self):
+        client = _Client()
+        client.install()
+        transport._remembered[ACCOUNT] = _transport(EARLY_DAMAGE, EARLY_ROWS, end_time=int(client.utc) - 1)
+        battle_session._on_page_populated()
+        self.assertIsNone(battle_session._state['session'])
+        self.assertTrue(any('the Crucible ended' in line for line in self.logger.lines))
+        # A battle that the panel did not open in binds nothing.
+        self.assertIsNone(transport.load(ACCOUNT, self.logger))
 
     def test_the_end_of_the_page_closes_the_panel_and_lets_the_events_go(self):
         client = _Client()

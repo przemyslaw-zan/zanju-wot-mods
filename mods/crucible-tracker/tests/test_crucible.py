@@ -549,6 +549,63 @@ class TransportTest(unittest.TestCase):
         snapshot = crucible.build_snapshot(True, [_raw(isActive=False)], None, 8)
         self.assertIsNone(crucible.transport(snapshot, [], 1, 2))
 
+    def test_the_transport_holds_its_version_and_the_end_of_the_series(self):
+        data = crucible.transport(crucible.build_snapshot(True, [_raw()], {'rows': []}, 8), DAMAGE_OR_KILLS, 1, 2)
+        self.assertEqual(data['version'], crucible.TRANSPORT_VERSION)
+        self.assertEqual(data['active']['endTime'], 1792564260)
+
+
+class StaleTransportTest(unittest.TestCase):
+    """A battle uses only a transport that it can make sure is current. Else the panel stays hidden."""
+
+    ACCOUNT = 500725877
+    ARENA = 2420717383125650945
+    BEFORE_END = 1792564000
+
+    def data(self, **overrides):
+        data = crucible.transport(crucible.build_snapshot(True, [_raw()], {'rows': []}, 8),
+                                  DAMAGE_OR_KILLS, self.ACCOUNT, 1792000000)
+        data.update(overrides)
+        return data
+
+    def stale(self, data, now=BEFORE_END, from_file=False, arena_id=ARENA):
+        return crucible.stale_transport(data, self.ACCOUNT, now, from_file, arena_id)
+
+    def test_the_copy_in_memory_counts_until_the_series_ends(self):
+        self.assertIsNone(self.stale(self.data()))
+        self.assertEqual(self.stale(self.data(), now=1792564260), 'the Crucible ended')
+
+    def test_a_series_with_no_end_does_not_end(self):
+        data = self.data()
+        data['active']['endTime'] = 0
+        self.assertIsNone(self.stale(data, now=1900000000))
+
+    def test_no_active_series_is_for_battle_mismatch(self):
+        self.assertIsNone(self.stale({'active': None}))
+        self.assertIsNone(self.stale(None))
+
+    def test_another_version_does_not_count(self):
+        # A file of CRT 1.3.2 and older: version 1, with no end of the series and no arena.
+        self.assertEqual(self.stale(self.data(version=1)), 'transport version 1, not 2')
+
+    def test_another_account_does_not_count(self):
+        self.assertIn('account 1', self.stale(self.data(accountDBID=1)))
+        self.assertIsNotNone(crucible.stale_transport(self.data(), None, self.BEFORE_END, False, self.ARENA))
+
+    def test_a_file_counts_only_for_the_battle_that_it_opened(self):
+        self.assertIsNone(self.stale(self.data(arena=self.ARENA), from_file=True))
+        self.assertEqual(self.stale(self.data(arena=self.ARENA + 1), from_file=True),
+                         'the file is not the transport of this battle')
+
+    def test_a_file_from_the_garage_counts_for_no_battle(self):
+        self.assertIsNotNone(self.stale(self.data(), from_file=True))
+
+    def test_a_file_needs_the_arena_of_the_battle(self):
+        self.assertIsNotNone(self.stale(self.data(arena=None), from_file=True, arena_id=None))
+
+    def test_a_file_of_an_ended_series_does_not_count(self):
+        self.assertEqual(self.stale(self.data(arena=self.ARENA), now=1792600000, from_file=True), 'the Crucible ended')
+
 
 if __name__ == '__main__':
     unittest.main()

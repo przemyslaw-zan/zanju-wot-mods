@@ -67,6 +67,30 @@ class TransportTest(unittest.TestCase):
         self.assertIsNone(transport.remembered(3))
         self.assertIsNone(transport.remembered(None))
 
+    def test_a_battle_binds_the_file_to_its_arena(self):
+        data = {'version': 2, 'savedAt': 10, 'active': {'questID': 'a'}}
+        transport.save(1, data, self.logger)
+        self.assertTrue(transport.bind(1, data, 77, self.logger))
+        self.assertEqual(transport.load(1, self.logger)['arena'], 77)
+        # The copy in memory stays as the garage saved it.
+        self.assertNotIn('arena', transport.remembered(1))
+        # A reconnect in the same session binds it again, and that changes nothing.
+        self.assertFalse(transport.bind(1, data, 77, self.logger))
+
+    def test_the_next_save_of_the_garage_unbinds_the_file(self):
+        data = {'version': 2, 'savedAt': 10, 'active': {'questID': 'a'}}
+        transport.save(1, data, self.logger)
+        transport.bind(1, data, 77, self.logger)
+        self.assertTrue(transport.save(1, dict(data, savedAt=20), self.logger))
+        self.assertNotIn('arena', transport.load(1, self.logger))
+
+    def test_no_arena_or_no_transport_binds_nothing(self):
+        data = {'version': 2, 'savedAt': 10, 'active': {'questID': 'a'}}
+        transport.save(1, data, self.logger)
+        self.assertFalse(transport.bind(1, data, None, self.logger))
+        self.assertFalse(transport.bind(1, None, 77, self.logger))
+        self.assertNotIn('arena', transport.load(1, self.logger))
+
 
 if __name__ == '__main__':
     unittest.main()

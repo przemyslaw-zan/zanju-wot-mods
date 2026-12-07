@@ -101,7 +101,7 @@ class _WindowDataModel(ViewModel):
     def __init__(self, payload, state):
         self._payload = payload
         self._state = state
-        super(_WindowDataModel, self).__init__(properties=11, commands=7)
+        super(_WindowDataModel, self).__init__(properties=12, commands=7)
 
     def _initialize(self):
         super(_WindowDataModel, self)._initialize()
@@ -124,6 +124,9 @@ class _WindowDataModel(ViewModel):
         # Appended last for the same reason as `width`.
         self._addStringProperty('topBar', _bars['top'])
         self._addStringProperty('bottomBar', _bars['bottom'])
+        # Appended last for the same reason as `width`. True while the game does not let the
+        # vehicle setup change. See loadout_panel.is_locked.
+        self._addBoolProperty('locked', loadout_panel.is_locked())
         # JS -> Python. `_addCommand` takes only the name and returns a Command; the handler
         # is bound to it with `+=` (it wraps an Event), which is how the game's own generated
         # view models declare theirs. A wulf command carries exactly one map argument.
@@ -146,6 +149,7 @@ class _WindowDataModel(ViewModel):
     _SNAPSHOT_INDEX = 0
     _VISIBLE_INDEX = 6
     _BAR_INDEX = {'top': 9, 'bottom': 10}
+    _LOCKED_INDEX = 11
 
     def setSnapshot(self, payload):
         self._payload = payload
@@ -153,6 +157,9 @@ class _WindowDataModel(ViewModel):
 
     def setVisible(self, visible):
         self._setBool(self._VISIBLE_INDEX, bool(visible))
+
+    def setLocked(self, locked):
+        self._setBool(self._LOCKED_INDEX, bool(locked))
 
     def setBar(self, edge, payload):
         self._setString(self._BAR_INDEX[edge], payload)
@@ -281,11 +288,15 @@ def _is_claimed(model, logger):
 def equip_directive(int_cd, logger):
     """Fit the directive with this intCD to the selected vehicle.
 
-    Goes through the client's own action rather than writing the layout directly: the action
-    validates, buys the directive if the depot is empty, shows the usual messages, and — most
-    importantly — rebuilds the whole equipment layout correctly. Writing
-    `inventory.setAndFillLayouts` by hand risks clearing the vehicle's consumables, since the
-    raw layout it takes covers those too.
+    Goes through the client's own processor rather than writing the layout directly: the
+    processor validates, shows the usual messages, and — most importantly — rebuilds the whole
+    equipment layout correctly. Writing `inventory.setAndFillLayouts` by hand risks clearing the
+    vehicle's consumables, since the raw layout it takes covers those too.
+
+    The processor also buys a directive that is not in the depot, and it does not ask the player.
+    The window can show a directive as owned after the last copy is gone, because its snapshot
+    can be older than the depot. Thus this function reads the depot again before it changes the
+    layout. If the fit needs a purchase, it opens the game's purchase dialog instead.
     """
     try:
         int_cd = int(int_cd)
@@ -297,6 +308,11 @@ def equip_directive(int_cd, logger):
         if not g_currentVehicle.isPresent():
             return
         vehicle = g_currentVehicle.item
+        if loadout_panel.is_locked():
+            # The window ignores this click while it shows the lock. The check runs again here,
+            # because the window can be one push behind.
+            logger.warning('The vehicle setup is locked. The mod does not change directive %s.', int_cd)
+            return
         if not slot_gate.has_directive_slot(vehicle):
             # The window checks this too, so it should not be on screen for such a tank at all.
             # The check runs again here because this is the last point before the client's own
@@ -313,6 +329,17 @@ def equip_directive(int_cd, logger):
         # Clicking the directive that is already fitted takes it off again; the JS side just
         # reports which tile was clicked and lets this decide.
         removing = _is_installed(vehicle, int_cd)
+
+        if not removing and collector.needs_purchase(booster, vehicle):
+            # The tile showed a copy that the depot no longer has. Nothing is spent until the
+            # player accepts the game's dialog. A directive that the dialog cannot price gets no
+            # dialog (see collector.is_purchasable). The refresh shows the true depot.
+            logger.warning(
+                'Directive %s is not in the depot. The mod does not fit it, because that buys a copy.', int_cd)
+            if collector.is_purchasable(booster):
+                offer_purchase(int_cd, logger)
+            refresh(logger)
+            return
 
         # A vehicle has two loadouts, each with its own directive slot. `battleBoosters.layout`
         # is the working set for the setup currently selected, which is also the one the
@@ -380,6 +407,11 @@ def toggle_auto_resupply(logger):
         if not g_currentVehicle.isPresent():
             return
         vehicle = g_currentVehicle.item
+        if loadout_panel.is_locked():
+            # As in equip_directive: the game's own control for this is on a screen that a
+            # locked setup does not open.
+            logger.warning('The vehicle setup is locked. The mod does not change auto-resupply.')
+            return
         current = collector.auto_resupply(vehicle, logger)
         if current is None:
             # Unreadable rather than off; flipping it would be a guess at the current state.
@@ -411,8 +443,10 @@ def _install(vehicle, int_cd, logger):
     finished, so nothing ever reached the server. Driving the processor through our own
     adisp process avoids that queue entirely.
 
-    Skipping the action also means no purchase can happen by accident: the processor's
-    validators simply fail when the directive is not already owned.
+    The processor buys each directive of the layout that is not in the depot and not in a
+    loadout of the vehicle, and its validators only make sure that the player can pay. Thus the
+    caller must make sure first that the layout needs no purchase (`collector.needs_purchase`),
+    as `equip_directive` does.
     """
     from adisp import adisp_process
     from gui.shared.gui_items.processors.vehicle import BuyAndInstallBattleBoostersProcessor
@@ -519,6 +553,11 @@ def _apply_visibility(logger):
     _push(lambda model: model.setVisible(visible), logger)
 
 
+def _apply_lock(logger):
+    locked = loadout_panel.is_locked()
+    _push(lambda model: model.setLocked(locked), logger)
+
+
 def _push(action, logger):
     """Apply `action` to each model still alive, dropping any that refuses the update."""
     for model in list(_models):
@@ -543,6 +582,11 @@ def _on_panel_visibility(visible):
     # The value is ignored on purpose: _apply_visibility re-reads both sources, so a callback
     # can never push a decision made from one of them alone.
     _apply_visibility(_module_logger)
+
+
+def _on_panel_lock(locked):
+    # The value is ignored for the same reason as in _on_panel_visibility.
+    _apply_lock(_module_logger)
 
 
 def _on_route_visibility(visible):
@@ -675,7 +719,7 @@ def install(logger):
     # Patched here rather than when a hangar view appears: the panel's presenter may well load
     # before our view models do, and missing its arrival would leave the window hidden for the
     # rest of the session.
-    loadout_panel.install(logger, _on_panel_visibility, _on_panel_update)
+    loadout_panel.install(logger, _on_panel_visibility, _on_panel_update, _on_panel_lock)
     # Almost certainly a no-op here -- the lobby app that owns the state machine does not exist
     # this early -- but it costs nothing and `_bind_events` retries on every hangar build.
     route_gate.install(logger, _on_route_visibility)

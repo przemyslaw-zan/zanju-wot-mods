@@ -3,7 +3,10 @@
 
 When the battle page populates, the session reads the transport that the garage wrote: first the
 copy in memory, then the file (see transport). The panel opens only when the settings allow it,
-a series is active, and the battle type and the tier of the vehicle are the mission's own.
+the transport is current, a series is active, and the battle type and the tier of the vehicle are
+the mission's own. A current transport has the transport version of this mod, belongs to this
+account, and its series has not ended. A file must also be the transport of this arena (see
+crucible.stale_transport).
 
 The tracker (see progress) counts each condition from the client's battle controllers:
 
@@ -556,6 +559,19 @@ def _account_dbid():
         return None
 
 
+def _server_now():
+    """The server time in seconds, the clock of the end of a series in the transport.
+
+    The client sets this clock at login. Before that, and outside the game, it is the clock of
+    the computer.
+    """
+    try:
+        from helpers import time_utils
+        return float(time_utils.getServerUTCTime())
+    except Exception:
+        return time.time()
+
+
 def _read_transport(account, logger):
     """The transport for this account, and where it came from."""
     data = transport.remembered(account)
@@ -581,12 +597,16 @@ def _start(logger):
     active = (data or {}).get('active')
     player = BigWorld.player()
     arena = getattr(player, 'arena', None)
+    arena_id = getattr(player, 'arenaUniqueID', None)
     provider = dependency.instance(IBattleSessionProvider)
     level = _vehicle_type(provider, getattr(player, 'playerVehicleID', None), 'level')
-    reason = crucible.battle_mismatch(active, getattr(arena, 'bonusType', None), level)
+    reason = (crucible.stale_transport(data, account, _server_now(), source == 'file', arena_id)
+              or crucible.battle_mismatch(active, getattr(arena, 'bonusType', None), level))
     if reason is not None:
         logger.info('Battle panel: not in this battle, %s (transport from the %s)', reason, source)
         return None
+    if source == 'memory' and transport.bind(account, data, arena_id, logger):
+        logger.info('Battle transport written for arena %s', arena_id)
     counting = not _rejoined(logger)
     session = _Session(logger, active, provider, counting)
     session.start()

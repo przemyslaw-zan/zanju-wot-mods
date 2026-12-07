@@ -40,11 +40,25 @@ class FakeController(object):
         return self._groups
 
 
+class FakePanelModel(object):
+    """Stands in for `AmmunitionPanelModel`, the view model of the panel."""
+
+    def __init__(self):
+        self.is_disabled = False
+
+    def setIsDisabled(self, value):
+        self.is_disabled = value
+
+
 class FakePresenter(object):
     """Stands in for a mode's loadout panel presenter."""
 
     def __init__(self, groups=None):
         self._getGroupController = FakeController(groups) if groups is not None else None
+        self._model = FakePanelModel()
+
+    def getViewModel(self):
+        return self._model
 
 
 class FakePresenterClass(object):
@@ -198,6 +212,86 @@ class UpdateCallbackTest(LoadoutPanelTest):
         self.assertTrue(self.logger.exceptions, 'the failure should be reported')
 
 
+class LockTest(LoadoutPanelTest):
+    """The panel greys out while the game does not let the vehicle setup change, for example
+    after Ready in a platoon. The client writes that state as `isDisabled` on the panel's view
+    model from several places, so the setter of the model is where the mod reads it."""
+
+    def setUp(self):
+        LoadoutPanelTest.setUp(self)
+        self.locks = []
+        loadout_panel._patch_disabled(FakePanelModel, self.logger)
+        loadout_panel._lock_callback = self.locks.append
+
+    def test_unlocked_until_the_panel_says_so(self):
+        panel = FakePresenter(self.randomGroups())
+        loadout_panel._track(panel, self.logger)
+        self.assertFalse(loadout_panel.is_locked())
+        self.assertEqual(self.locks, [False])
+
+    def test_a_disabled_panel_locks_the_setup(self):
+        panel = FakePresenter(self.randomGroups())
+        loadout_panel._track(panel, self.logger)
+        panel.getViewModel().setIsDisabled(True)
+        self.assertTrue(loadout_panel.is_locked())
+        self.assertTrue(panel.getViewModel().is_disabled, 'the client setter still runs')
+        panel.getViewModel().setIsDisabled(False)
+        self.assertFalse(loadout_panel.is_locked())
+        self.assertEqual(self.locks, [False, True, False])
+
+    def test_a_value_set_while_the_panel_loads_counts(self):
+        # The presenter sets the flag inside `_onLoading`, before `_track` adds it.
+        panel = FakePresenter(self.randomGroups())
+        panel.getViewModel().setIsDisabled(True)
+        loadout_panel._track(panel, self.logger)
+        self.assertTrue(loadout_panel.is_locked())
+        # No panel was on screen when the flag was set, which is the first answer.
+        self.assertEqual(self.locks, [False, True])
+
+    def test_the_same_answer_is_reported_once(self):
+        panel = FakePresenter(self.randomGroups())
+        loadout_panel._track(panel, self.logger)
+        panel.getViewModel().setIsDisabled(True)
+        panel.getViewModel().setIsDisabled(True)
+        self.assertEqual(self.locks, [False, True])
+
+    def test_a_panel_that_leaves_stops_locking(self):
+        panel = FakePresenter(self.randomGroups())
+        panel.getViewModel().setIsDisabled(True)
+        loadout_panel._track(panel, self.logger)
+        loadout_panel._forget(panel, self.logger)
+        self.assertFalse(loadout_panel.is_locked())
+
+    def test_a_panel_that_is_not_on_screen_does_not_lock(self):
+        loadout_panel._track(FakePresenter(self.randomGroups()), self.logger)
+        FakePanelModel().setIsDisabled(True)
+        self.assertFalse(loadout_panel.is_locked())
+
+    def test_a_panel_without_a_view_model_does_not_lock(self):
+        panel = FakePresenter(self.randomGroups())
+        panel._model = None
+        loadout_panel._track(panel, self.logger)
+        self.assertFalse(loadout_panel.is_locked())
+
+    def test_a_failing_lock_callback_does_not_break_the_panel(self):
+        # This runs inside the client's own view model update.
+        def boom(locked):
+            raise ValueError('no')
+
+        loadout_panel._lock_callback = boom
+        panel = FakePresenter(self.randomGroups())
+        loadout_panel._track(panel, self.logger)
+        panel.getViewModel().setIsDisabled(True)
+        self.assertTrue(panel.getViewModel().is_disabled)
+        self.assertTrue(self.logger.exceptions, 'the failure should be reported')
+
+    def test_uninstall_restores_the_setter(self):
+        loadout_panel.uninstall(self.logger)
+        model = FakePanelModel()
+        model.setIsDisabled(True)
+        self.assertEqual(loadout_panel._disabled.get(model), None)
+
+
 class DegradationTest(unittest.TestCase):
 
     def test_visible_when_the_panel_could_not_be_followed(self):
@@ -205,6 +299,11 @@ class DegradationTest(unittest.TestCase):
         # merely untidy. With no hooks installed, show it.
         self.assertFalse(loadout_panel._patched)
         self.assertTrue(loadout_panel.is_visible())
+
+    def test_unlocked_when_the_panel_could_not_be_followed(self):
+        # The window then works as it did before it knew about the lock.
+        self.assertFalse(loadout_panel._patched)
+        self.assertFalse(loadout_panel.is_locked())
 
 
 if __name__ == '__main__':

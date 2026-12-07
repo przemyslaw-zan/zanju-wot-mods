@@ -1,6 +1,11 @@
 Changelog
 =========
 
+## 1.4.11 (7 December 2026)
+
+- The download now ships Aslain's Mod Menu 2.1.21, in place of 2.1.12.
+- Updated for World of Tanks 2.4.2.1.
+
 ## 1.4.10 (12 November 2026)
 
 - Updated Simplified Chinese translation. Thank you [@becausemadoka](https://github.com/becausemadoka)!

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Follows the garage's loadout panel: is it on screen, and does it offer directives.
+"""Follows the garage's loadout panel: is it on screen, does it offer directives, is it locked.
 
 The loadout panel is the bar along the bottom of the garage holding shells, consumables,
 optional devices and directives. It answers two of the three questions that decide whether the
@@ -25,6 +25,14 @@ do this. Routes are mode-prefixed (`subScope/subLayer/comp7Light/hangar/{root}` 
 `subScope/subLayer/hangar/{root}`), so every mode needs its own entry, and a route says
 nothing about whether that mode's panel actually carries directives.
 
+The panel also says whether the window is locked:
+
+* **Locked** — the panel greys out while the game does not let the vehicle setup change, for
+  example after the player clicks Ready in a platoon. The client sets `isDisabled` on the
+  panel's view model from `not canChangeVehicle() or not isInHangar() or isLocked() or
+  isBroken()`. It writes the flag in `__updateModel` and in four event handlers, so the mod
+  reads it in the one place where they all write it: the `setIsDisabled` setter of the model.
+
 Every client import stays inside `install()` so this module is importable outside the game.
 """
 from __future__ import print_function, unicode_literals
@@ -44,18 +52,28 @@ _PRESENTER_CLASS = 'LoadoutPresenter'
 # plain ViewComponent -- so these hooks never fire there and the window stays hidden in that
 # garage, which is the outcome we want.
 _HOOKS = ('_onLoading', '_updateAmmunitionGroupsController', '_finalize')
+# The view model of the panel. The mode subclasses of the presenter use it too.
+_MODEL_MODULE = 'gui.impl.gen.view_models.views.lobby.loadout.panel.ammunition.ammunition_panel_model'
+_MODEL_CLASS = 'AmmunitionPanelModel'
+_DISABLED_SETTER = 'setIsDisabled'
 
 _patched = []
 # Live panels -> whether that panel offers directives. Weak so a panel that somehow skipped
 # its teardown hook still drops out when the client collects it, rather than pinning the
 # window open forever.
 _panels = weakref.WeakKeyDictionary()
+# Panel view models -> the last `isDisabled` value that the client set. The client sets it
+# while the presenter loads, before `_track` adds the presenter, so the value is kept by model.
+# A model that never had a value is not disabled, which is also the default of the model.
+_disabled = weakref.WeakKeyDictionary()
 _callback = None
 _update_callback = None
+_lock_callback = None
 _reported = None
+_reported_lock = None
 
 
-def install(logger, on_change, on_update=None):
+def install(logger, on_change, on_update=None, on_lock=None):
     """Start following the loadout panel.
 
     `on_change(visible)` fires when the answer to "should the window be shown" flips.
@@ -64,10 +82,12 @@ def install(logger, on_change, on_update=None):
     item installed. It is worth listening to because it belongs to the panel's own lifetime:
     unlike a subscription on `g_currentVehicle`, whose event manager the client clears on
     every lobby teardown, this hook cannot go stale while the panel exists.
+    `on_lock(locked)` fires when the answer to "is the vehicle setup locked" flips.
     """
-    global _callback, _update_callback
+    global _callback, _update_callback, _lock_callback
     _callback = on_change
     _update_callback = on_update
+    _lock_callback = on_lock
 
     if _patched:
         return True
@@ -81,11 +101,16 @@ def install(logger, on_change, on_update=None):
     for name in _HOOKS:
         _patch(presenter_class, name, logger)
     logger.info('Following the loadout panel for directives availability')
+
+    model_class = _import_model(logger)
+    if model_class is not None:
+        _patch_disabled(model_class, logger)
+        logger.info('Following the loadout panel for a locked vehicle setup')
     return True
 
 
 def uninstall(logger):
-    global _callback, _update_callback, _reported
+    global _callback, _update_callback, _lock_callback, _reported, _reported_lock
     while _patched:
         owner, name, original = _patched.pop()
         try:
@@ -93,9 +118,12 @@ def uninstall(logger):
         except Exception:
             logger.exception('Failed to restore %s.%s', getattr(owner, '__name__', owner), name)
     _panels.clear()
+    _disabled.clear()
     _callback = None
     _update_callback = None
+    _lock_callback = None
     _reported = None
+    _reported_lock = None
 
 
 def is_visible():
@@ -107,6 +135,23 @@ def is_visible():
     if not _patched:
         return True
     return any(_panels.values())
+
+
+def is_locked():
+    """True while a loadout panel on screen is disabled: the game does not let the vehicle setup
+    change.
+
+    Degrades to False when the panel could not be followed. The window then works as it did
+    before it knew about the lock, and the client's own processors refuse what they must.
+    """
+    for presenter in list(_panels.keys()):
+        try:
+            if _disabled.get(presenter.getViewModel()):
+                return True
+        except Exception:
+            # No view model, or one that cannot be held weakly: no value is known for it.
+            continue
+    return False
 
 
 def offers_directives(presenter, logger):
@@ -133,6 +178,7 @@ def offers_directives(presenter, logger):
 def _track(presenter, logger):
     _panels[presenter] = offers_directives(presenter, logger)
     _notify(logger)
+    _notify_lock(logger)
     if _update_callback is not None:
         try:
             _update_callback()
@@ -146,6 +192,26 @@ def _forget(presenter, logger):
     except KeyError:
         pass
     _notify(logger)
+    _notify_lock(logger)
+
+
+def _record_disabled(model, value, logger):
+    _disabled[model] = bool(value)
+    _notify_lock(logger)
+
+
+def _notify_lock(logger):
+    global _reported_lock
+    locked = is_locked()
+    if locked == _reported_lock:
+        return
+    _reported_lock = locked
+    logger.info('Vehicle setup locked: %s', locked)
+    if _lock_callback is not None:
+        try:
+            _lock_callback(locked)
+        except Exception:
+            logger.exception('Failed to apply the vehicle setup lock')
 
 
 def _notify(logger):
@@ -181,6 +247,31 @@ def _patch(presenter_class, name, logger):
 
     setattr(presenter_class, name, hooked)
     _patched.append((presenter_class, name, original))
+
+
+def _patch_disabled(model_class, logger):
+    """Record each value that the client sets as `isDisabled` on a panel's view model."""
+    original = getattr(model_class, _DISABLED_SETTER)
+
+    def hooked(self, value):
+        original(self, value)
+        try:
+            _record_disabled(self, value, logger)
+        except Exception:
+            logger.exception('Failed to follow the vehicle setup lock')
+
+    setattr(model_class, _DISABLED_SETTER, hooked)
+    _patched.append((model_class, _DISABLED_SETTER, original))
+
+
+def _import_model(logger):
+    try:
+        module = __import__(_MODEL_MODULE, globals(), locals(), [str(_MODEL_CLASS)])
+        return getattr(module, _MODEL_CLASS)
+    except Exception:
+        logger.exception(
+            'Cannot read the lock of the loadout panel. The window does not show the lock.')
+        return None
 
 
 def _import_presenter(logger):

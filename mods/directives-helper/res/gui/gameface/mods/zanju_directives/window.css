@@ -102,6 +102,19 @@
     display: none;
 }
 
+/* Locked: the game does not let the vehicle setup change, for example after Ready in a platoon,
+   and it greys out its own loadout panel. The window fades to match. Its tiles and the
+   auto-resupply box do nothing then, so they lose the pointer. The title bar, the resize grip
+   and "Show unowned" still work. */
+.zanju-dh-locked {
+    opacity: 0.5;
+}
+
+.zanju-dh-locked .zanju-dh-tile,
+.zanju-dh-locked .zanju-dh-auto {
+    cursor: default;
+}
+
 /* Option rows: auto-resupply, and whether to list directives the player does not own. */
 .zanju-dh-auto,
 .zanju-dh-option {

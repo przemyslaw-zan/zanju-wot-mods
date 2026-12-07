@@ -9,9 +9,11 @@ import assert from 'node:assert/strict';
 import {
     applyFolded,
     applyHeaderWarning,
+    applyLocked,
     applyWidth,
     clampPosition,
     clampWidth,
+    commandFor,
     isWithin,
     applyPosition,
     boundingBox,
@@ -478,6 +480,39 @@ describe('window chrome', () => {
         assert.equal(root.querySelector('.zanju-dh-fold').textContent, '−');
     });
 
+    test('a locked setup fades the window, folded or not', () => {
+        // The root carries both states as classes, so neither may clear the other.
+        applyLocked(root, true);
+        assert.match(root.className, /zanju-dh-locked/);
+        applyFolded(root, true);
+        assert.match(root.className, /zanju-dh-locked/);
+        assert.match(root.className, /zanju-dh-folded/);
+        applyFolded(root, false);
+        assert.match(root.className, /zanju-dh-locked/);
+
+        applyLocked(root, false);
+        assert.equal(root.className, 'zanju-dh-root');
+    });
+
+    test('follows the lock that Python reports', () => {
+        const data = { snapshot: '{}', visible: true, x: 300, y: 400, locked: true };
+        globalThis.window = {
+            innerWidth: 1920,
+            innerHeight: 1080,
+            subViews: { ids: () => [1], get: () => ({ model: { zanjuDhWindow: data } }) },
+        };
+        try {
+            tick();
+            assert.match(root.className, /zanju-dh-locked/);
+
+            data.locked = false;
+            tick();
+            assert.doesNotMatch(root.className, /zanju-dh-locked/);
+        } finally {
+            delete globalThis.window;
+        }
+    });
+
     test('parks a never-positioned window 300rem from the top-left corner', () => {
         globalThis.window = { innerWidth: 1920, innerHeight: 1080 };
         applyPosition(root, { x: -1, y: -1, viewportWidth: 0, viewportHeight: 0 });
@@ -897,6 +932,35 @@ describe('window chrome', () => {
         root.style.left = '111px';
         applyPosition(root, { x: 900, y: 900, viewportWidth: 0, viewportHeight: 0 });
         assert.equal(root.style.left, '111px');
+    });
+});
+
+describe('commandFor', () => {
+    const tile = { _zanjuDhIntCD: 7, _zanjuDhBuy: false };
+    const buyTile = { _zanjuDhIntCD: 8, _zanjuDhBuy: true };
+    const autoRow = { _zanjuDhAutoToggle: true };
+    const unownedRow = { _zanjuDhShowUnowned: true };
+
+    test('routes each target to its command', () => {
+        const root = {};
+        assert.deepEqual(commandFor(root, tile), ['equip', { intCD: 7 }]);
+        assert.deepEqual(commandFor(root, buyTile), ['buy', { intCD: 8 }]);
+        assert.deepEqual(commandFor(root, autoRow), ['toggleAutoResupply', {}]);
+        assert.deepEqual(commandFor(root, unownedRow), ['setShowUnowned', { showUnowned: true }]);
+    });
+
+    test('a locked window changes nothing on the vehicle', () => {
+        // The game does not let the setup change, for example after Ready in a platoon.
+        const root = { _zanjuDhLocked: true };
+        assert.equal(commandFor(root, tile), null);
+        assert.equal(commandFor(root, buyTile), null);
+        assert.equal(commandFor(root, autoRow), null);
+    });
+
+    test('a locked window still lists unowned directives on request', () => {
+        // A setting of the window, not of the vehicle.
+        const root = { _zanjuDhLocked: true };
+        assert.deepEqual(commandFor(root, unownedRow), ['setShowUnowned', { showUnowned: true }]);
     });
 });
 

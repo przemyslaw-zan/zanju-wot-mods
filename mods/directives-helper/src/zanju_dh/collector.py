@@ -139,7 +139,27 @@ def _category(name, entries):
     }
 
 
-def _is_purchasable(item):
+def needs_purchase(item, vehicle):
+    """Whether fitting this directive to the vehicle buys a copy of it.
+
+    The client's install processor (`BuyAndInstallBattleBoostersProcessor`) buys each directive
+    of the new layout that is not in the depot and not in a loadout of the vehicle. Its
+    validators only make sure that the player can pay. This is the same test as the client's
+    price of the layout (`getVehicleBattleBoostersLayoutPrice`). A directive in the other loadout
+    of the vehicle costs nothing, because the processor moves it.
+
+    An answer that the client does not give counts as a purchase, so a failed read never spends
+    currency.
+    """
+    try:
+        if int(getattr(item, 'inventoryCount', 0) or 0) > 0:
+            return False
+        return not vehicle.battleBoosters.setupLayouts.isInSetup(item)
+    except Exception:
+        return True
+
+
+def is_purchasable(item):
     """Whether the game's own buy dialog could actually price this directive.
 
     Some directives are reward or event only and answer with an all-zero price. That is not a
@@ -204,7 +224,7 @@ def _describe(item, vehicle, equipped_int_cds, show_unowned, logger):
         'owned': owned,
         # Only asked about a directive the player owns none of, since that is the only case
         # where the window offers to buy one. Owned rows are always actionable: they fit.
-        'purchasable': True if owned else _is_purchasable(item),
+        'purchasable': True if owned else is_purchasable(item),
         'category': category,
         'equipped': equipped,
         # Only meaningful where fitting the directive takes the perk to 100%; in the other

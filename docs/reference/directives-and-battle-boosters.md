@@ -190,6 +190,25 @@ The lobby state machine belongs to the lobby app, so it is a different object af
 teardown and its subscription is re-made on each hangar build; until it has reported, the route
 half answers "shown" rather than holding the window back.
 
+## When the window is locked
+
+In some states, the game does not let the vehicle setup change. The usual one is a platoon after the player clicks Ready. The game then greys out its loadout panel, and the setup screens do not open. The window follows the panel. It fades to half opacity, and its tiles and the auto-resupply box do nothing. The title bar, the resize grip and "Show unowned" still work, because they change only the window.
+
+The view model of the panel, `AmmunitionPanelModel`, holds this state as `isDisabled`. `LoadoutPresenter` sets it from this rule:
+
+```python
+not self.__canChangeVehicle() or self.__isAmmunitionPanelDisabled()
+# __canChangeVehicle: prbDispatcher.getGUIPermissions().canChangeVehicle()
+# __isAmmunitionPanelDisabled:
+#     not g_currentVehicle.isInHangar() or g_currentVehicle.isLocked() or g_currentVehicle.isBroken()
+```
+
+The presenter writes the flag in `__updateModel` and in four event handlers: `onMembersUpdate` of the platoon controller, `onKickedFromPrebattle`, `onPrebattleLeft` and `PrbActionEvent.LEAVE`. Three of the handlers use only the second half of the rule. Thus the mod does not copy the rule or subscribe to the events. It patches the `setIsDisabled` setter of the model and keeps the last value for each model. The window is locked while a panel on screen has the value true. The mode subclasses of `LoadoutPresenter` use the same model, so one patch covers them.
+
+`equip_directive` and `toggle_auto_resupply` read the lock again before they start a processor, because the window can be one push behind. The window also ignores a click on the tile of a directive that the player does not own. Python does not check the lock for that purchase, because a purchase does not change the setup.
+
+This section comes from the client code of 2.4.2.1. A game session must still confirm it.
+
 ## Repairing a tank the old version broke
 
 Version 1.0.1 fitted directives to tanks with no slot for one, and the account came back

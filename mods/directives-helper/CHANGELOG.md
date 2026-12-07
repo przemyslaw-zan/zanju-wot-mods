@@ -1,6 +1,11 @@
 Changelog
 =========
 
+## 1.1.0 (7 December 2026)
+
+- The window now fades when you cannot change the vehicle setup, for example after you click Ready in a platoon. A click on a directive or on the auto-resupply box then does nothing.
+- Fixed a click on a directive buying a copy without confirmation when the window showed a copy that was gone. The mod now opens the game's purchase window instead.
+
 ## 1.0.9 (5 December 2026)
 
 - Fixed the window going under the garage's top bar while the Holiday Ops event is in the game.
