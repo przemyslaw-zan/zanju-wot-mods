@@ -12,6 +12,6 @@ FILTER_MORE_CREDITS_BODY: "Показывать только премиум те
 FILTER_PREFERENTIAL_TITLE: "Льготный уровень боёв"
 FILTER_PREFERENTIAL_BODY: "Показывать только технику со льготным уровнем боёв."
 FILTER_LOCKED_CUSTOMIZATION_TITLE: "Фиксированный внешний вид"
-FILTER_LOCKED_CUSTOMIZATION_BODY: "Показывать только технику у которой нельзя изменить внешний вид."
+FILTER_LOCKED_CUSTOMIZATION_BODY: "Показывать только технику, у которой нельзя изменить внешний вид."
 FILTER_RENTAL_TITLE: "Только арендная техника"
 FILTER_RENTAL_BODY: "Показывать только арендную технику. Также включает стандартный игровой фильтр «Арендная техника»."
