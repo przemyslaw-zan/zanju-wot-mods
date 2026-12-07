@@ -107,11 +107,11 @@ Source repository for World of Tanks mods, build tooling, and game-facing techni
 | Mod | `pl` | `ru` | `uk` | `zh_cn` |
 | --- | --- | --- | --- | --- |
 | 🧩 [Campaign Tracker](mods/campaign-tracker/README.md) | 🟢 [10/10](mods/campaign-tracker/i18n/pl.yml) | 🟢 [10/10](mods/campaign-tracker/i18n/ru.yml) | 🟢 [10/10](mods/campaign-tracker/i18n/uk.yml) | 🟢 [10/10](mods/campaign-tracker/i18n/zh_cn.yml) |
-| 🧩 [Crucible Tracker](mods/crucible-tracker/README.md) | 🟢 [26/26](mods/crucible-tracker/i18n/pl.yml) | 🟡 [25/26](mods/crucible-tracker/i18n/ru.yml) | 🔴 0/26 | 🟡 [25/26](mods/crucible-tracker/i18n/zh_cn.yml) |
+| 🧩 [Crucible Tracker](mods/crucible-tracker/README.md) | 🟢 [26/26](mods/crucible-tracker/i18n/pl.yml) | 🟢 [26/26](mods/crucible-tracker/i18n/ru.yml) | 🔴 0/26 | 🟡 [25/26](mods/crucible-tracker/i18n/zh_cn.yml) |
 | 🧩 [Directives Helper](mods/directives-helper/README.md) | 🟢 [10/10](mods/directives-helper/i18n/pl.yml) | 🟢 [10/10](mods/directives-helper/i18n/ru.yml) | 🔴 0/10 | 🟢 [10/10](mods/directives-helper/i18n/zh_cn.yml) |
-| 🧩 [Premium Time](mods/premium-time/README.md) | 🟢 [5/5](mods/premium-time/i18n/pl.yml) | 🟡 [1/5](mods/premium-time/i18n/ru.yml) | 🔴 0/5 | 🟡 [1/5](mods/premium-time/i18n/zh_cn.yml) |
+| 🧩 [Premium Time](mods/premium-time/README.md) | 🟢 [5/5](mods/premium-time/i18n/pl.yml) | 🟢 [5/5](mods/premium-time/i18n/ru.yml) | 🔴 0/5 | 🟡 [1/5](mods/premium-time/i18n/zh_cn.yml) |
 | 🧩 [Research Progress Bar](mods/research-progress-bar/README.md) | 🟢 [83/83](mods/research-progress-bar/i18n/pl.yml) | 🟢 [83/83](mods/research-progress-bar/i18n/ru.yml) | 🔴 0/83 | 🟢 [83/83](mods/research-progress-bar/i18n/zh_cn.yml) |
-| 🧩 [Tank Filters](mods/tank-filters/README.md) | 🟢 [16/16](mods/tank-filters/i18n/pl.yml) | 🔴 0/16 | 🔴 0/16 | 🔴 0/16 |
+| 🧩 [Tank Filters](mods/tank-filters/README.md) | 🟢 [16/16](mods/tank-filters/i18n/pl.yml) | 🟢 [16/16](mods/tank-filters/i18n/ru.yml) | 🔴 0/16 | 🔴 0/16 |
 | 📖 [*shared strings*](mods-common/i18n/) | 🟢 [8/8](mods-common/i18n/pl.yml) | 🟢 [8/8](mods-common/i18n/ru.yml) | 🔴 0/8 | 🟢 [8/8](mods-common/i18n/zh_cn.yml) |
 
 <!-- /translation-coverage -->
