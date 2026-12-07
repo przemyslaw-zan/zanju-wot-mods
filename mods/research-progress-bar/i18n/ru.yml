@@ -10,14 +10,14 @@ SETTING_SHOW_TOTAL_XP: "Показывать общий опыт"
 SETTING_RESEARCH_REMINDER: "Показывать напоминание об исследовании"
 SETTING_ACCELERATED_CREW_TRAINING_REMINDER: "Показывать напоминание об ускоренном обучении экипажа"
 SETTING_RESEARCH: "Исследование"
-SETTING_HYPOTHETICAL_TIER11_IN_RESEARCH: "Показывать предполагаемый танк XI уровня в исследованиях"
+SETTING_HYPOTHETICAL_TIER11_IN_RESEARCH: "Показывать предполагаемую технику XI уровня в исследованиях"
 SETTING_RESEARCH_OPTION_REAL_ONLY: "Показывать только реально возможные исследования"
 SETTING_FIELD_MODS: "Модернизация"
 SETTING_FIELD_MODS_OPTION_ALWAYS: "Всегда показывать"
 SETTING_FIELD_MODS_OPTION_UNTIL_COMPLETE: "Только незавершённую"
 SETTING_UPGRADES: "Улучшение"
 SETTING_ELITE: "Элитность"
-SETTING_ELITE_OPTION_CUSTOMIZATION_ONLY: "Только кастомизация"
+SETTING_ELITE_OPTION_CUSTOMIZATION_ONLY: "Только с доступной настройкой элитных элементов внешнего вида"
 SETTING_OPTION_ON: "Включено"
 SETTING_OPTION_OFF: "Отключено"
 
@@ -31,7 +31,7 @@ TOOLTIP_FIELD_MODS_HEADER: "Модернизация"
 TOOLTIP_FIELD_MODS_BODY: "<b>Всегда показывать</b>: Делает режим полевой модернизации доступным даже после его завершения.\n<b>Только незавершённую</b>: Скрывать режим полевой модернизации после его завершения.\n<b>Отключено</b>: Полностью скрывать режим полевой модернизации."
 TOOLTIP_UPGRADES_BODY: "Показывать прогресс дерева улучшений XI уровня."
 TOOLTIP_ELITE_HEADER: "Элитность"
-TOOLTIP_ELITE_BODY: "<b>Включено</b>: Показывать и элитные значки, и элементы кастомизации XI уровня.\n<b>Только кастомизация</b>: Показывать элементы кастомизации XI уровня и скрывать элитные значки.\n<b>Отключено</b>: Полностью скрывать прогресс элитности."
+TOOLTIP_ELITE_BODY: "<b>Включено</b>: Показывать и элитные значки, и элитные элементы внешнего вида XI уровня.\n<b>Только элитные элементы внешнего вида</b>: Показывать элитные элементы внешнего вида XI уровня и скрывать элитные значки.\n<b>Отключено</b>: Полностью скрывать прогресс элитности."
 
 # Подсказки исследования
 TOOLTIP_PREREQUISITES: "Сначала необходимо исследовать:"
@@ -67,7 +67,7 @@ FIELD_MOD_TOOLTIP_AVAILABLE_CATEGORIES: "Доступные категории �
 FIELD_MOD_TOOLTIP_OPTION_A: "Вариант А"
 FIELD_MOD_TOOLTIP_OPTION_B: "Вариант B"
 
-# Метки танков
+# Метки техники
 VEHICLE_LABEL_TIER_FORMAT: "{name} (Уровень: {tier})"
 VEHICLE_LABEL_TIER_UNKNOWN_FORMAT: "{name} (Уровень неизвестен)"
 
