@@ -671,8 +671,8 @@ function applyFolded(root, folded) {
 }
 
 // Set while the game does not let the vehicle setup change, for example after Ready in a
-// platoon. The game greys out its own loadout panel then, and the stylesheet fades this window
-// to match. See loadout_panel.py.
+// platoon. The game greys out its own loadout panel then. The stylesheet fades this window to
+// match and removes the hover cues of the tiles. See loadout_panel.py.
 function applyLocked(root, locked) {
     const value = Boolean(locked);
     if (root._zanjuDhLocked === value) {
@@ -684,15 +684,16 @@ function applyLocked(root, locked) {
 
 // The command that a click on this target sends to Python, as [name, argument], or null.
 //
-// A locked window sends no command that changes the vehicle: fitting a directive, buying one
-// from its tile, or auto-resupply. "Show unowned" is a setting of this window, so it still works.
-// Python checks the lock again, because this copy of it can be one push behind.
+// A locked window sends no command from its tiles or boxes: fitting a directive, buying one
+// from its tile, auto-resupply, or "Show unowned". Thus all of the window body is inert, not
+// only the parts that change the vehicle. The title bar and the resize grip use other paths, so
+// they still work. Python checks the lock again, because this copy of it can be one push behind.
 function commandFor(root, target) {
-    if (target._zanjuDhShowUnowned !== undefined) {
-        return ['setShowUnowned', { showUnowned: target._zanjuDhShowUnowned }];
-    }
     if (root._zanjuDhLocked) {
         return null;
+    }
+    if (target._zanjuDhShowUnowned !== undefined) {
+        return ['setShowUnowned', { showUnowned: target._zanjuDhShowUnowned }];
     }
     if (target._zanjuDhAutoToggle) {
         return ['toggleAutoResupply', {}];

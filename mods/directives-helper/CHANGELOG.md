@@ -1,6 +1,11 @@
 Changelog
 =========
 
+## 1.1.1 (7 December 2026)
+
+- While the window is faded, a click on "Show unowned" also does nothing, and the directives do not show their names on hover.
+- Fixed a click on a directive that you do not own opening the game's purchase window at the moment the vehicle setup locks.
+
 ## 1.1.0 (7 December 2026)
 
 - The window now fades when you cannot change the vehicle setup, for example after you click Ready in a platoon. A click on a directive or on the auto-resupply box then does nothing.

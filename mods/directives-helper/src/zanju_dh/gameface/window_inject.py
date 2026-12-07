@@ -189,6 +189,10 @@ class _WindowDataModel(ViewModel):
         )
 
     def __onSetShowUnowned(self, *args):
+        if loadout_panel.is_locked():
+            # A locked window ignores all of its tiles and boxes. See equip_directive.
+            _module_logger.warning('The vehicle setup is locked. The mod does not change "Show unowned".')
+            return
         arg = args[0] if args else None
         value = _map_get(arg, 'showUnowned')
         if value is None:
@@ -199,7 +203,15 @@ class _WindowDataModel(ViewModel):
 
     def __onBuy(self, *args):
         arg = args[0] if args else None
-        offer_purchase(_map_get(arg, 'intCD'), _module_logger)
+        int_cd = _map_get(arg, 'intCD')
+        if loadout_panel.is_locked():
+            # As in equip_directive: the window ignores this click while it shows the lock, and
+            # the check runs again here because the window can be one push behind.
+            _module_logger.warning(
+                'The vehicle setup is locked. The mod does not open the purchase dialog for directive %s.',
+                int_cd)
+            return
+        offer_purchase(int_cd, _module_logger)
 
     def __onSetFolded(self, *args):
         arg = args[0] if args else None

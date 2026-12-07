@@ -192,7 +192,7 @@ half answers "shown" rather than holding the window back.
 
 ## When the window is locked
 
-In some states, the game does not let the vehicle setup change. The usual one is a platoon after the player clicks Ready. The game then greys out its loadout panel, and the setup screens do not open. The window follows the panel. It fades to half opacity, and its tiles and the auto-resupply box do nothing. The title bar, the resize grip and "Show unowned" still work, because they change only the window.
+In some states, the game does not let the vehicle setup change. The usual one is a platoon after the player clicks Ready. The game then greys out its loadout panel, and the setup screens do not open. The window follows the panel. It fades to half opacity, and its tiles, the auto-resupply box and "Show unowned" do nothing. "Show unowned" changes only the window, but the lock covers it too, so that all of the window body is inert. For the same reason, a tile shows no name on hover, and an unowned tile does not brighten. The title bar and the resize grip still work.
 
 The view model of the panel, `AmmunitionPanelModel`, holds this state as `isDisabled`. `LoadoutPresenter` sets it from this rule:
 
@@ -205,7 +205,7 @@ not self.__canChangeVehicle() or self.__isAmmunitionPanelDisabled()
 
 The presenter writes the flag in `__updateModel` and in four event handlers: `onMembersUpdate` of the platoon controller, `onKickedFromPrebattle`, `onPrebattleLeft` and `PrbActionEvent.LEAVE`. Three of the handlers use only the second half of the rule. Thus the mod does not copy the rule or subscribe to the events. It patches the `setIsDisabled` setter of the model and keeps the last value for each model. The window is locked while a panel on screen has the value true. The mode subclasses of `LoadoutPresenter` use the same model, so one patch covers them.
 
-`equip_directive` and `toggle_auto_resupply` read the lock again before they start a processor, because the window can be one push behind. The window also ignores a click on the tile of a directive that the player does not own. Python does not check the lock for that purchase, because a purchase does not change the setup.
+Python reads the lock again for each command that a click sends, because the window can be one push behind. `equip_directive` and `toggle_auto_resupply` read it before they start a processor. The `buy` and `setShowUnowned` handlers read it before they open the purchase dialog or change the setting.
 
 This section comes from the client code of 2.4.2.1. A game session must still confirm it.
 

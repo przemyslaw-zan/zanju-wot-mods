@@ -949,18 +949,14 @@ describe('commandFor', () => {
         assert.deepEqual(commandFor(root, unownedRow), ['setShowUnowned', { showUnowned: true }]);
     });
 
-    test('a locked window changes nothing on the vehicle', () => {
+    test('a locked window sends no command from its body', () => {
         // The game does not let the setup change, for example after Ready in a platoon.
+        // "Show unowned" changes only the window, but the whole body is inert while locked.
         const root = { _zanjuDhLocked: true };
         assert.equal(commandFor(root, tile), null);
         assert.equal(commandFor(root, buyTile), null);
         assert.equal(commandFor(root, autoRow), null);
-    });
-
-    test('a locked window still lists unowned directives on request', () => {
-        // A setting of the window, not of the vehicle.
-        const root = { _zanjuDhLocked: true };
-        assert.deepEqual(commandFor(root, unownedRow), ['setShowUnowned', { showUnowned: true }]);
+        assert.equal(commandFor(root, unownedRow), null);
     });
 });
 

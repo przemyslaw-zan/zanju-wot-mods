@@ -103,15 +103,16 @@
 }
 
 /* Locked: the game does not let the vehicle setup change, for example after Ready in a platoon,
-   and it greys out its own loadout panel. The window fades to match. Its tiles and the
-   auto-resupply box do nothing then, so they lose the pointer. The title bar, the resize grip
-   and "Show unowned" still work. */
+   and it greys out its own loadout panel. The window fades to match. Its tiles, the
+   auto-resupply box and "Show unowned" do nothing then, so they lose the pointer. The tiles also
+   lose their hover cues, at the end of this file. The title bar and the resize grip still work. */
 .zanju-dh-locked {
     opacity: 0.5;
 }
 
 .zanju-dh-locked .zanju-dh-tile,
-.zanju-dh-locked .zanju-dh-auto {
+.zanju-dh-locked .zanju-dh-auto,
+.zanju-dh-locked .zanju-dh-option {
     cursor: default;
 }
 
@@ -409,4 +410,16 @@
 
 .zanju-dh-muted {
     opacity: 0.55;
+}
+
+/* Locked: no hover cue on a tile, because a click on it does nothing. The name stays hidden, and
+   an unowned tile stays dimmed. These rules come after the hover rules that they cancel. The
+   name stays hidden by `visibility`, as in `.zanju-dh-tip`, so the hover does not change the
+   layout. */
+.zanju-dh-locked .zanju-dh-tile:hover .zanju-dh-tip {
+    visibility: hidden;
+}
+
+.zanju-dh-locked .zanju-dh-tile-unowned:hover .zanju-dh-icon {
+    opacity: 0.38;
 }
