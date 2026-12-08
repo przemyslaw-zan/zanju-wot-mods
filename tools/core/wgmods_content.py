@@ -225,10 +225,15 @@ def changelog_entries(mod_name):
 
     The body is one line of plain text, with "•" before each bullet and "◦" before each nested bullet. The editor of
     the site refuses an entry that is longer than 1000 characters, but the API accepts it. Thus the body is complete.
+
+    A section with no version number, for example "## Unreleased", is not in the result: the site cannot show notes
+    for a version that does not exist yet.
     """
     entries = []
     for section in re.split(r"^## ", _read("mods/{}/CHANGELOG.md".format(mod_name)), flags=re.M)[1:]:
         heading, _, text = section.partition("\n")
+        if not re.match(r"\d", heading):
+            continue
         parts = []
         for line in text.splitlines():
             item = _LIST_ITEM.match(line)

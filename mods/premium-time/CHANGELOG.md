@@ -1,6 +1,10 @@
 Changelog
 =========
 
+## Unreleased
+
+- Updated Russian translation. Thank you [@AVPromo](https://github.com/AVPromo)!
+
 ## 1.1.1 (7 December 2026)
 
 - The download now ships Aslain's Mod Menu 2.1.21, in place of 2.1.12.

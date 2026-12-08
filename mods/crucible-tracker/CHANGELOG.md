@@ -1,6 +1,10 @@
 Changelog
 =========
 
+## Unreleased
+
+- Updated Russian translation. Thank you [@AVPromo](https://github.com/AVPromo)!
+
 ## 1.3.3 (7 December 2026)
 
 - Fixed the battle panel showing an old Crucible mission after a client restart. The panel now shows a saved mission only when it can confirm that the mission belongs to the battle.
