@@ -25,6 +25,7 @@ Reference language `en` defines 16 strings. Translations are community-maintaine
 | Language | Coverage | Missing |
 | --- | --- | --- |
 | `pl` | 100% (16/16) | 0 |
+| `ru` | 100% (16/16) | 0 |
 
 ## Install And Use
 

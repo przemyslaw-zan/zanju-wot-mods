@@ -20,7 +20,7 @@ Reference language `en` defines 34 strings, 8 of them in the [shared strings](..
 | Language | Coverage | Missing |
 | --- | --- | --- |
 | `pl` | 100% (34/34) | 0 |
-| `ru` | 97% (33/34) | 1 |
+| `ru` | 100% (34/34) | 0 |
 | `zh_cn` | 97% (33/34) | 1 |
 
 ## Install And Use
