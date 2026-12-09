@@ -160,7 +160,7 @@ zwm cycle --fresh-log research-progress-bar
 
 - It uploads the version in `meta.xml` if the site does not have that version. Build the zip file first with `zwm build <mod>`. A new version goes to review.
 - It makes the mod page agree with the repository. The name comes from `meta.xml`, and the description comes from the README part before its first `##` heading, with links to GitHub at the end. The installation steps come from the "Install A Mod" section of [Installing Mods](installing-mods.md), and the changelogs from `CHANGELOG.md`. A change to the mod page does not go to review.
-- It writes the state of the mod and the moderator comments to `.tmp/wgmods/<mod>.md`.
+- It writes the state of the mod to `.tmp/wgmods/<mod>.md`, and each moderator comment to a file of its own in `wgmods-comments/`.
 
 The command sends its changes immediately. It has no dry run.
 
@@ -174,7 +174,7 @@ On the first run, the command asks for the `sessionid` cookie of wgmods.net, and
 
 To publish a new mod, upload its first version on the site by hand, with the name from `meta.xml`. The next run finds the mod by that name and adds its ID to `tools/wgmods_manifest.json`. Then it fills in the mod page, also while the first version is in review.
 
-`<mod>.md` shows the full text of the new moderator comments only. After you process them, run `zwm wgmods <mod> --mark-read`. The full text of all comments stays in `.tmp/wgmods/<mod>.json`.
+Git ignores `wgmods-comments/`, and the command makes its two folders if they do not exist. `new/<mod>/` holds the comments that nobody processed yet, and `read/<mod>/` holds the processed comments. After you process a comment, move its file to `read/<mod>/`. To move all new comments of a mod, run `zwm wgmods <mod> --mark-read`, which does not connect to the site. A comment never goes back to `new/` while its file is in `read/`.
 
 ## Repository Conventions
 

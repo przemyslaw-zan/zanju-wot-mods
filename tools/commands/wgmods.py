@@ -4,23 +4,32 @@ For each mod, the command does these steps:
 
 1. Pull. It writes the state of the mod on the site to .tmp/wgmods/:
 
-       <mod>.md     the versions with their status, and the new moderator comments
-       <mod>.json   the raw API data, with all of the comments
+       <mod>.md     the versions with their status
+       <mod>.json   the raw API data of the mod
 
-2. Plan. It compares the site with the repository, and writes the changes to .tmp/wgmods/<mod>.plan.json:
+   It writes each moderator comment to a file of its own in wgmods-comments/, which is not in git:
+
+       new/<mod>/    the comments that nobody processed yet
+       read/<mod>/   the comments that are processed
+
+   A comment goes to new/ only if its file is not in read/.
+
+2. Plan. It compares the site with the repository. It writes the changes, and the site data before them, to
+   .tmp/wgmods/<mod>.plan.json:
 
    - A new version, if the version in meta.xml is not on the site. The command uploads the zip file that
      `zwm build` writes to dist/, for the WoT version in tools/wot_version_manifest.json. A new version goes to
      review.
    - The mod name, description, installation text, and changelogs of the mod page. tools/core/wgmods_content.py
      makes them from the repository. The changelogs stop at the newest version that is published or in review.
-     A change to the mod page does not go to review.
+     The upload of a version adds the entry of that version, with a date. The command keeps the dates of the site,
+     and sends the changelogs only if their text or their entries are different. A change to the mod page does not
+     go to review.
 
 3. Send. The command sends the changes, then pulls again.
 
-<mod>.md shows the full text of the new moderator comments only. After an agent or the developer processes them,
-`--mark-read` marks the comments of the last pull as read. This option does not connect to the site. The command
-keeps the time of the newest read comment of each mod in .tmp/wgmods/comments-read.json.
+After you process a comment, move its file from new/<mod>/ to read/<mod>/. `--mark-read` moves all new comments of
+the mods. This option does not connect to the site. The command makes the two folders if they do not exist.
 
 tools/wgmods_manifest.json gives the site ID of each mod. The developer uploads the first version of a new mod on the
 site. If the manifest has no ID for a mod, the command looks for a mod of the account with the name in meta.xml. If
@@ -41,7 +50,7 @@ Usage:
 Options:
     --all            Use all mods under mods/.
     --comment TEXT   A note to the moderator for the new version, up to 1000 characters. Use it with one mod.
-    --mark-read      Mark the comments of the last pull as read. Send nothing.
+    --mark-read      Move the new comments to wgmods-comments/read/. Send nothing.
     --relogin        Ignore the saved session and ask for a new sessionid cookie.
     --verbose        Also list the mods on the site, and show the old and new mod names.
 """
@@ -49,6 +58,7 @@ Options:
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import os
 import sys
@@ -88,7 +98,22 @@ from ..core.wgmods_content import (
 )
 from ..core.wot_version import load_wot_version_manifest
 
-COMMENTS_READ_PATH = os.path.join(OUTPUT_DIR, "comments-read.json")
+# One file for each moderator comment. A comment is read if its file is in COMMENTS_READ_DIR.
+COMMENTS_DIR = os.path.join(REPO_ROOT, "wgmods-comments")
+COMMENTS_NEW_DIR = os.path.join(COMMENTS_DIR, "new")
+COMMENTS_READ_DIR = os.path.join(COMMENTS_DIR, "read")
+_COMMENTS_README = """\
+# wgmods.net moderator comments
+
+`zwm wgmods` writes each moderator comment to a file of its own in this folder. Git ignores this folder.
+
+- `new/<mod>/`: the comments that nobody processed yet.
+- `read/<mod>/`: the comments that are processed.
+
+After you process a comment, move its file from `new/<mod>/` to `read/<mod>/`. To move all new comments of a mod, run `zwm wgmods <mod> --mark-read`. This command does not connect to wgmods.net.
+
+The next run of `zwm wgmods` does not write a comment to `new/` again if its file is in `read/`. Do not rename the files, because the name identifies the comment.
+"""
 _COMMENT_STATUSES = {"approved": "Approved", "rejected": "Declined"}
 # Values of the `state` and `status` fields, from the site's own constants.
 _STATE_DRAFT, _STATE_DECLINED, _STATE_UPDATE_IN_REVIEW = 0, 2, 4
@@ -136,6 +161,19 @@ def _game_version(value):
     return value or ""
 
 
+def _write(path, text):
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
+
+
+def _relative(path):
+    return os.path.relpath(path, REPO_ROOT)
+
+
+def _plural(count, singular, plural):
+    return "{} {}".format(count, singular if count == 1 else plural)
+
+
 def _parse_time(value):
     try:
         return datetime.datetime.fromisoformat(value or "")
@@ -143,22 +181,8 @@ def _parse_time(value):
         return None
 
 
-def _load_read_marks():
-    """Return {mod folder name: the creation time of the newest comment that is read}."""
-    if not os.path.isfile(COMMENTS_READ_PATH):
-        return {}
-    with open(COMMENTS_READ_PATH, encoding="utf-8") as fh:
-        return json.load(fh)
-
-
-def _is_new(comment, read_until):
-    """Return True if a comment is newer than the newest read comment. A comment without a valid time is new."""
-    created, read = _parse_time(comment.get("created_at")), _parse_time(read_until)
-    return created is None or read is None or created > read
-
-
-def _render_markdown(mod_name, mod_id, pull, read_until):
-    details, comments = pull["details"], pull["comments"]
+def _render_markdown(mod_name, mod_id, pull):
+    details = pull["details"]
     state = details.get("state")
     lines = [
         "# {}".format(read_meta(mod_name)["name"]),
@@ -166,6 +190,9 @@ def _render_markdown(mod_name, mod_id, pull, read_until):
         "- wgmods.net mod ID: {}".format(mod_id),
         "- Mod state: {}".format(MOD_STATES.get(state, state)),
         "- Pulled at: {}".format(pull.get("pulled_at") or "-"),
+        "- Moderator comments: {}/ (new) and {}/ (read)".format(
+            _relative(os.path.join(COMMENTS_NEW_DIR, mod_name)), _relative(os.path.join(COMMENTS_READ_DIR, mod_name))
+        ),
         "",
         "## Versions",
         "",
@@ -184,90 +211,108 @@ def _render_markdown(mod_name, mod_id, pull, read_until):
                 _cell(version.get("comment")),
             )
         )
-
-    lines += ["", "## Moderator comments", ""]
-    new = [comment for comment in comments if _is_new(comment, read_until)]
-    if not comments:
-        lines.append("No comments.")
-    else:
-        lines.append("{} new, {} read.".format(len(new), len(comments) - len(new)))
-        if len(new) < len(comments):
-            lines.append("The full text of the read comments is in {}.json.".format(mod_name))
-        if new:
-            lines.append("After you process the new comments, run `zwm wgmods {} --mark-read`.".format(mod_name))
-        lines.append("")
-    # The site shows the comments in the order that the API sends them.
-    for comment in new:
-        version_data = comment.get("mod_version_data") or {}
-        heading = [comment.get("author_name") or "Moderator"]
-        if version_data.get("version"):
-            heading.append("{} for WoT {}".format(version_data["version"], _game_version(comment.get("game_version"))))
-        if comment.get("status") in _COMMENT_STATUSES:
-            heading.append(_COMMENT_STATUSES[comment["status"]])
-        heading.append(format_timestamp(comment.get("created_at")))
-        lines += ["### " + " | ".join(part for part in heading if part), ""]
-        lines += ["> " + line if line.strip() else ">" for line in (comment.get("content") or "").splitlines()]
-        lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
 
-def _write(path, text):
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(text)
+def _comment_file_name(comment):
+    """Return the file name of a comment, from its UTC time and its mod version. The name identifies the comment."""
+    created = _parse_time(comment.get("created_at"))
+    if created is None:
+        # The API always sends a time. If it does not, the text of the comment gives the name.
+        stamp = "no-time-" + hashlib.sha1((comment.get("content") or "").encode("utf-8")).hexdigest()[:10]
+    else:
+        stamp = created.astimezone(datetime.timezone.utc).strftime("%Y-%m-%d_%H%M%S")
+    version = (comment.get("mod_version_data") or {}).get("version")
+    return "{}_{}.md".format(stamp, version) if version else stamp + ".md"
 
 
-def _relative(path):
-    return os.path.relpath(path, REPO_ROOT)
+def _comment_markdown(mod_name, mod_id, comment):
+    version_data = comment.get("mod_version_data") or {}
+    heading = [comment.get("author_name") or "Moderator"]
+    if version_data.get("version"):
+        heading.append("{} for WoT {}".format(version_data["version"], _game_version(comment.get("game_version"))))
+    if comment.get("status") in _COMMENT_STATUSES:
+        heading.append(_COMMENT_STATUSES[comment["status"]])
+    heading.append(format_timestamp(comment.get("created_at")))
+    lines = [
+        "# " + " | ".join(part for part in heading if part),
+        "",
+        "Mod: {} ({}, wgmods.net ID {})".format(read_meta(mod_name)["name"], mod_name, mod_id),
+        "",
+    ]
+    lines += (comment.get("content") or "").splitlines()
+    return "\n".join(lines).rstrip() + "\n"
 
 
-def _write_markdown(mod_name, mod_id, pull):
-    """Write <mod>.md from the pulled data, and print a summary of it."""
-    read_until = _load_read_marks().get(mod_name)
-    path = os.path.join(OUTPUT_DIR, mod_name + ".md")
-    _write(path, _render_markdown(mod_name, mod_id, pull, read_until))
-    new = sum(1 for comment in pull["comments"] if _is_new(comment, read_until))
-    state = pull["details"].get("state")
-    print(
-        "{}, comments: {} new, {} read -> {}".format(
-            MOD_STATES.get(state, state), new, len(pull["comments"]) - new, _relative(path)
-        )
-    )
+def _prepare_comment_dirs():
+    """Make the two folders for the comments if they do not exist, and write the README that tells how to use them."""
+    os.makedirs(COMMENTS_NEW_DIR, exist_ok=True)
+    os.makedirs(COMMENTS_READ_DIR, exist_ok=True)
+    _write(os.path.join(COMMENTS_DIR, "README.md"), _COMMENTS_README)
 
 
-def _pull(client, mod_name, mod_id):
-    """Get the state of the mod on the site, write it to .tmp/wgmods/, and return (details, comments)."""
-    pull = {
-        "pulled_at": time.strftime("%Y-%m-%d %H:%M %Z"),
-        "details": client.mod_details(mod_id),
-        "comments": client.comments(mod_id),
-    }
+def _remove_if_empty(path):
+    if os.path.isdir(path) and not os.listdir(path):
+        os.rmdir(path)
+
+
+def _write_comments(mod_name, mod_id, comments):
+    """Write each comment that is not read to new/<mod>/. Return the counts of the new and the read comments."""
+    new_dir = os.path.join(COMMENTS_NEW_DIR, mod_name)
+    read_dir = os.path.join(COMMENTS_READ_DIR, mod_name)
+    new = read = 0
+    for comment in comments:
+        name = _comment_file_name(comment)
+        if os.path.isfile(os.path.join(read_dir, name)):
+            read += 1
+            # A copy in new/ is out of date, for example after a copy instead of a move.
+            if os.path.isfile(os.path.join(new_dir, name)):
+                os.remove(os.path.join(new_dir, name))
+            continue
+        os.makedirs(new_dir, exist_ok=True)
+        _write(os.path.join(new_dir, name), _comment_markdown(mod_name, mod_id, comment))
+        new += 1
+    _remove_if_empty(new_dir)
+    return new, read
+
+
+def _pull(client, mod_name, mod_id, quiet=False):
+    """Get the state of the mod on the site, write it to .tmp/wgmods/ and the comments to COMMENTS_DIR.
+
+    Return the details of the mod. With quiet, print nothing: the pull after a save repeats the lines of the first pull.
+    """
+    pull = {"pulled_at": time.strftime("%Y-%m-%d %H:%M %Z"), "details": client.mod_details(mod_id)}
+    comments = client.comments(mod_id)
     _write(os.path.join(OUTPUT_DIR, mod_name + ".json"), json.dumps(pull, indent=2, ensure_ascii=False) + "\n")
-    _write_markdown(mod_name, mod_id, pull)
-    return pull["details"], pull["comments"]
+    markdown_path = os.path.join(OUTPUT_DIR, mod_name + ".md")
+    _write(markdown_path, _render_markdown(mod_name, mod_id, pull))
+    new, read = _write_comments(mod_name, mod_id, comments)
+    if quiet:
+        return pull["details"]
+
+    state = pull["details"].get("state")
+    print("{} -> {}".format(MOD_STATES.get(state, state), _relative(markdown_path)))
+    if new:
+        new_dir = _relative(os.path.join(COMMENTS_NEW_DIR, mod_name))
+        warning("Comments: {} new, {} read -> {}/".format(new, read, new_dir))
+    else:
+        print("Comments: 0 new, {} read.".format(read))
+    return pull["details"]
 
 
 def _mark_read(mod_names):
-    """Mark the comments of the last pull of each mod as read, and write <mod>.md again. Send nothing to the site."""
-    marks = _load_read_marks()
-    manifest = load_manifest()
+    """Move the new comments of each mod from new/<mod>/ to read/<mod>/. Send nothing to the site."""
     for mod_name in mod_names:
-        section("wgmods.net: {}".format(read_meta(mod_name)["name"]))
-        path = os.path.join(OUTPUT_DIR, mod_name + ".json")
-        if not os.path.isfile(path):
-            warning("The mod has no pull in .tmp/wgmods/. Run: zwm wgmods {}".format(mod_name))
-            continue
-        with open(path, encoding="utf-8") as fh:
-            pull = json.load(fh)
-        times = [comment.get("created_at") for comment in pull.get("comments") or []]
-        times = [value for value in times if _parse_time(value)]
-        if times:
-            newest = max(times, key=_parse_time)
-            # A pull that is older than the mark does not move the mark back.
-            if not _parse_time(marks.get(mod_name)) or _parse_time(newest) > _parse_time(marks[mod_name]):
-                marks[mod_name] = newest
-        os.makedirs(OUTPUT_DIR, exist_ok=True)
-        _write(COMMENTS_READ_PATH, json.dumps(dict(sorted(marks.items())), indent=2) + "\n")
-        _write_markdown(mod_name, manifest.get(mod_name) or pull["details"].get("id"), pull)
+        new_dir = os.path.join(COMMENTS_NEW_DIR, mod_name)
+        read_dir = os.path.join(COMMENTS_READ_DIR, mod_name)
+        names = sorted(os.listdir(new_dir)) if os.path.isdir(new_dir) else []
+        names = [name for name in names if os.path.isfile(os.path.join(new_dir, name))]
+        if names:
+            os.makedirs(read_dir, exist_ok=True)
+        for name in names:
+            os.replace(os.path.join(new_dir, name), os.path.join(read_dir, name))
+        _remove_if_empty(new_dir)
+        print("{}: {} marked as read.".format(mod_name, _plural(len(names), "comment", "comments")))
 
 
 # Plan --------------------------------------------------------------------------------------------------------------
@@ -314,15 +359,38 @@ def _plan_version(client, mod_name, mod_id, details, comment):
     return {"file": zip_path, "payload": payload}
 
 
-def _entries(count):
-    return "1 entry" if count == 1 else "{} entries".format(count)
-
-
 def _english(details):
     for localization in details.get("localizations") or []:
         if (localization.get("lang") or {}).get("code") == "en":
             return localization
     raise WgmodsError("The mod has no English description on the site.")
+
+
+def _changelog_differences(site, repo, verbose):
+    """Return one line for each kind of difference between the changelogs of the site and of the repository.
+
+    With verbose, the lines also show the two texts of each entry that is different.
+    """
+    repo_by_version = {item["version"]: item for item in repo}
+    site_versions = [item["version"] for item in site]
+    on_both = [version for version in dict.fromkeys(site_versions) if version in repo_by_version]
+    text = [
+        version
+        for version in on_both
+        if any(item["body"] != repo_by_version[version]["body"] for item in site if item["version"] == version)
+    ]
+    checks = [
+        ("Only on the site", [version for version in dict.fromkeys(site_versions) if version not in repo_by_version]),
+        ("Only in the repository", [version for version in repo_by_version if version not in site_versions]),
+        ("More than once on the site", [version for version in on_both if site_versions.count(version) > 1]),
+        ("Different text", text),
+    ]
+    lines = ["{}: {}".format(label, ", ".join(versions)) for label, versions in checks if versions]
+    if verbose:
+        for version in text:
+            lines += ["Site, {}: {}".format(version, item["body"]) for item in site if item["version"] == version]
+            lines.append("Repository, {}: {}".format(version, repo_by_version[version]["body"]))
+    return lines or ["Different order."]
 
 
 def _plan_page(mod_name, details, upload_version, verbose):
@@ -355,13 +423,26 @@ def _plan_page(mod_name, details, upload_version, verbose):
     if upload_version:
         listed.append(upload_version)
     newest = max(listed, key=version_key, default="")
+    # The upload of a version adds the entry of that version itself, from the changelog of the upload. Thus the page
+    # does not send that entry: the site would then show the version two times.
     entries = [
-        item for item in changelog_entries(mod_name) if newest and version_key(item["version"]) <= version_key(newest)
+        item
+        for item in changelog_entries(mod_name)
+        if newest and version_key(item["version"]) <= version_key(newest) and item["version"] != upload_version
     ]
-    change_log = [{"body": item["body"], "date": "", "version": item["version"]} for item in entries]
     site_change_log = [
         {"body": item.get("body") or "", "date": item.get("date") or "", "version": item.get("version") or ""}
         for item in details.get("change_log") or []
+    ]
+    # The entry that an upload adds has a date, and a save without that date does not last: the site puts the dated
+    # entry back. Thus an entry keeps the date that the site gives to its version, and a date is never a difference.
+    site_dates = {}
+    for item in site_change_log:
+        if item["date"]:
+            site_dates.setdefault(item["version"], item["date"])
+    change_log = [
+        {"body": item["body"], "date": site_dates.get(item["version"], ""), "version": item["version"]}
+        for item in entries
     ]
 
     changed = False
@@ -380,9 +461,13 @@ def _plan_page(mod_name, details, upload_version, verbose):
         changed = True
         print(
             "Changelogs: different. Site: {}. Repository: {}, up to version {}.".format(
-                _entries(len(site_change_log)), _entries(len(change_log)), newest or "-"
+                _plural(len(site_change_log), "entry", "entries"),
+                _plural(len(change_log), "entry", "entries"),
+                newest or "-",
             )
         )
+        for line in _changelog_differences(site_change_log, change_log, verbose):
+            print("  " + line)
     if not changed:
         print("Mod page: same as the repository.")
         return None
@@ -440,7 +525,7 @@ def _check_saved(before, after, page):
 
 def _apply(client, mod_id, details, upload, page):
     # The page goes first: the site accepts a save in the current state, but a new version puts the mod in review.
-    # If the upload then fails, the next run removes the changelog of the missing version again.
+    # The page has no entry for the new version, so a failed upload leaves no changelog for a missing version.
     if page:
         client.save_mod(mod_id, page)
         _check_saved(details, client.mod_details(mod_id), page)
@@ -454,7 +539,7 @@ def _apply(client, mod_id, details, upload, page):
 
 def _sync_mod(client, mod_name, mod_id, flags):
     """Pull one mod, send the changes that it needs, and pull it again."""
-    details, _ = _pull(client, mod_name, mod_id)
+    details = _pull(client, mod_name, mod_id)
     upload = _plan_version(client, mod_name, mod_id, details, flags["comment"])
     page = _plan_page(mod_name, details, upload and upload["payload"]["version"], flags["verbose"])
 
@@ -463,12 +548,17 @@ def _sync_mod(client, mod_name, mod_id, flags):
         if os.path.isfile(plan_path):
             os.remove(plan_path)
         return
-    plan = {"upload": upload and {"file": _relative(upload["file"]), "payload": upload["payload"]}, "save": page}
+    # The site data before the changes is part of the plan, because the next pull replaces <mod>.json.
+    plan = {
+        "upload": upload and {"file": _relative(upload["file"]), "payload": upload["payload"]},
+        "save": page,
+        "site_before": details,
+    }
     _write(plan_path, json.dumps(plan, indent=2, ensure_ascii=False) + "\n")
     detail("Plan: {}".format(_relative(plan_path)), True)
 
     _apply(client, mod_id, details, upload, page)
-    _pull(client, mod_name, mod_id)
+    _pull(client, mod_name, mod_id, quiet=True)
 
 
 def _match_by_name(mod_name, name, owner_mods, manifest):
@@ -508,6 +598,7 @@ def _main(argv=None):
     if mod_names is None:
         return
     ensure_mod_dirs_exist(mod_names)
+    _prepare_comment_dirs()
     if flags["mark_read"]:
         _mark_read(mod_names)
         return
