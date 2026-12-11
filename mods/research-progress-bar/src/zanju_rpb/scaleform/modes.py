@@ -128,11 +128,20 @@ def build_scaleform_view_payload(vehicle, data, mode_preferences=None, preferred
 
     _stamp_tooltip_indices(modes)
     selected_mode_id = _resolve_selected_mode_id(modes, preferred_mode_id) if modes else None
+    crew_training_text = _build_crew_training_status_text(data, preferences)
+    # The bar changes modes without a new payload from Python. Thus, each mode
+    # keeps its own reminder text, and the bar shows the text of the active mode.
+    for mode in modes:
+        mode['separateStatusText'] = _build_separate_status_text(
+            data, mode.get('id'), preferences, crew_training_text
+        )
     return {
         'vehicleLabel': _build_vehicle_label(vehicle, data),
         'vehicleIntCD': getattr(vehicle, 'intCD', None),
         'selectedModeId': selected_mode_id,
-        'separateStatusText': _build_separate_status_text(data, selected_mode_id, preferences),
+        'separateStatusText': _build_separate_status_text(
+            data, selected_mode_id, preferences, crew_training_text
+        ),
         'modes': modes,
     }
 
@@ -191,10 +200,15 @@ def _build_vehicle_label(vehicle, data):
     return _loc('VEHICLE_LABEL_TIER_FORMAT', name=name, tier=tier)
 
 
-def _build_separate_status_text(data, selected_mode_id, preferences):
-    if preferences.get('showResearchReminder', True) and _should_show_research_now_text(data, selected_mode_id):
+def _build_separate_status_text(data, mode_id, preferences, crew_training_text):
+    if preferences.get('showResearchReminder', True) and _should_show_research_now_text(data, mode_id):
         return _loc('SEPARATE_STATUS_RESEARCH_NOW')
 
+    return crew_training_text
+
+
+def _build_crew_training_status_text(data, preferences):
+    # This reminder does not depend on the mode, so calculate it one time for all modes.
     if (preferences.get('showAcceleratedCrewTrainingReminder', True)
             and _should_show_accelerate_crew_training_text(data)):
         return _loc('SEPARATE_STATUS_ACCELERATE_CREW_TRAINING')

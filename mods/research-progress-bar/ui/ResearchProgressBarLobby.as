@@ -404,7 +404,7 @@ package {
                 : null;
             _modeIdByButton = viewState.modeIdByButton;
 
-            updateSeparateStatusLabel();
+            updateSeparateStatusLabel(viewState.activeMode);
 
             activeMode = viewState.activeMode;
             if (activeMode == null) {
@@ -781,7 +781,7 @@ package {
             );
         }
 
-        private function updateSeparateStatusLabel():void {
+        private function updateSeparateStatusLabel(activeMode:Object):void {
             var modes:Array;
             var layout:Object;
             var nextText:String = "";
@@ -790,7 +790,11 @@ package {
                 return;
             }
 
-            if (_context.separateStatusText !== undefined && _context.separateStatusText != null) {
+            // A click on a mode button changes the mode here, without a new context from Python.
+            // Thus, use the text of the active mode. Use the context text only when there is no mode.
+            if (activeMode != null && activeMode.separateStatusText !== undefined && activeMode.separateStatusText != null) {
+                nextText = String(activeMode.separateStatusText);
+            } else if (_context.separateStatusText !== undefined && _context.separateStatusText != null) {
                 nextText = String(_context.separateStatusText);
             }
 
