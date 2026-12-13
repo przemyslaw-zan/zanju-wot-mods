@@ -1,4 +1,5 @@
-FROM python:3.11-bullseye
+# Debian 13 "trixie" gets security updates until 2028-08 and long-term support until 2030-06.
+FROM python:3.11-trixie
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -9,9 +10,13 @@ ARG PLAYERGLOBAL_VERSION=32.0
 ARG NODE_VERSION=22.11.0
 ARG PYTHON2_VERSION=2.7.18
 
+# JAVA_TOOL_OPTIONS: on Java 21, the Flex compiler writes the ActionScript constant pool in a
+# different order on each run. The -XX:hashCode=2 flag gives all objects the same identity hash.
+# Thus the bytecode is the same on each build. The flag is experimental. If a later Java version
+# removes it, Java does not start.
 ENV DEBIAN_FRONTEND=noninteractive \
     FLEX_HOME=/opt/apache-flex-sdk \
-    JAVA_TOOL_OPTIONS=-Djava.awt.headless=true \
+    JAVA_TOOL_OPTIONS="-Djava.awt.headless=true -XX:+UnlockExperimentalVMOptions -XX:hashCode=2" \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
     PLAYERGLOBAL_HOME=/opt/apache-flex-sdk/frameworks/libs/player \
@@ -27,22 +32,27 @@ RUN apt-get update \
         libffi-dev \
         libgdbm-dev \
         liblzma-dev \
-        libncurses5-dev \
+        libncurses-dev \
         libreadline-dev \
         libsqlite3-dev \
         libssl-dev \
-        openjdk-11-jre-headless \
+        openjdk-21-jre-headless \
         tar \
         tk-dev \
         xz-utils \
         zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
+# This step builds Python 2.7 from source, with the C dialect set to gnu17. GCC 15 and later use
+# C23 by default. C23 makes bool and false keywords, and this breaks the Python 2.7 build. The
+# gnu17 dialect is the GCC 14 default, so the flag changes nothing on trixie. With OpenSSL 3,
+# setup.py cannot read the OpenSSL version and skips _hashlib. Then hashlib uses its built-in
+# md5, sha1 and sha2 code.
 RUN curl -fsSL "https://www.python.org/ftp/python/${PYTHON2_VERSION}/Python-${PYTHON2_VERSION}.tgz" -o /tmp/python2.tgz \
     && mkdir -p /tmp/python2-src \
     && tar -xzf /tmp/python2.tgz -C /tmp/python2-src --strip-components=1 \
     && cd /tmp/python2-src \
-    && ./configure --prefix="${PYTHON2_PREFIX}" \
+    && ./configure --prefix="${PYTHON2_PREFIX}" CFLAGS="-std=gnu17" \
     && make -j"$(nproc)" \
     && make install \
     && rm -rf /tmp/python2.tgz /tmp/python2-src
