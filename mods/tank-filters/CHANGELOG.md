@@ -1,7 +1,7 @@
 Changelog
 =========
 
-## Unreleased
+## 1.0.1 (13 December 2026)
 
 - New Russian translation. Thank you [@AVPromo](https://github.com/AVPromo)!
 

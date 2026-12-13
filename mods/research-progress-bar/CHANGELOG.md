@@ -1,7 +1,7 @@
 Changelog
 =========
 
-## Unreleased
+## 1.4.12 (13 December 2026)
 
 - Fixed the "Research now!" reminder showing the status of the previous mode after a mode change, until the cursor moved over a marker.
 - Updated Russian translation. Thank you [@AVPromo](https://github.com/AVPromo)!
