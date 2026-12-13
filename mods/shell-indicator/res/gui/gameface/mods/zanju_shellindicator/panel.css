@@ -1,0 +1,132 @@
+/* The shell panel above the crosshair, inside the client's battle HUD document.
+ *
+ * This style sheet goes into a document that the client owns, so every rule names a class of the
+ * panel and nothing else. The panel inherits the font of the document: the HUD's own base styles
+ * set PFDINMax, and Warhelios for the languages that PFDINMax has no glyphs for.
+ *
+ * The boxes copy those of the client's SPG panel (ArtyShotIndicatorUI in strategicCrosshair.swf):
+ * a box of 35 by 22 pixels with a frame of 1 pixel and a soft glow, and the short name of the
+ * shell type in a condensed face at 14 pixels. The client gives each box the width of the widest
+ * name plus 15 pixels, and puts 7 pixels between its bitmaps, which have a glow margin of 5 pixels
+ * on each side. Thus a frame is 5 pixels wider than the widest name, and 17 pixels separate two
+ * frames. This panel has the same margin of 5 pixels on each side.
+ *
+ * The renderer puts the padding and the frame inside a stated size (see "the padding is inside
+ * these heights" in docs/reference/gameface-mod-widgets.md), so `min-width` and `height` are the
+ * outer size of the frame. `1rem` is one pixel at interface scale 1.
+ */
+
+/* `#crosshair` is the containing block, and its centre is the crosshair centre. The script sets
+   the width and a negative left margin of half of it, which centres the panel. It stays
+   transparent until then. The script also sets the top margin from the settings (see
+   `marginTopRem` in shells.js). The margin here is the arcade default: the centre of the panel
+   75 above the crosshair centre. */
+.zanju-si-panel {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin-top: -91rem;
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    padding: 5rem;
+    opacity: 0;
+    pointer-events: none;
+    line-height: 1;
+}
+
+.zanju-si-shown {
+    opacity: 1;
+}
+
+/* Hidden, but still laid out, so a measurement in that state is still right. */
+.zanju-si-hidden {
+    visibility: hidden;
+}
+
+/* The width is the widest box, which the script measures and writes to the custom property. */
+.zanju-si-box {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: var(--zanju-si-box-width);
+    min-width: 35rem;
+    height: 22rem;
+    padding: 0 3rem;
+    border: 1rem solid;
+    border-radius: 1rem;
+}
+
+.zanju-si-after {
+    margin-left: 17rem;
+}
+
+.zanju-si-label {
+    display: block;
+    white-space: nowrap;
+    font-size: 14rem;
+    line-height: 14rem;
+}
+
+/* While the script measures, each box takes the width of its name in the bold face. */
+.zanju-si-measuring .zanju-si-box {
+    width: auto;
+}
+
+.zanju-si-measuring .zanju-si-label {
+    font-weight: bold;
+}
+
+/* The current shell: the client's own green box, filled, with dark text. */
+.zanju-si-current {
+    border-color: #c3eba7;
+    background-color: rgba(162, 209, 128, 0.8);
+    box-shadow: 0 0 5rem rgba(195, 235, 167, 0.5);
+}
+
+.zanju-si-current .zanju-si-label {
+    color: rgba(0, 0, 0, 0.9);
+    font-weight: bold;
+}
+
+/* The next shell: the same box in yellow, flashing. */
+.zanju-si-next {
+    border-color: #ffe08a;
+    background-color: rgba(236, 196, 72, 0.85);
+    box-shadow: 0 0 5rem rgba(255, 224, 138, 0.5);
+    animation: zanju-si-flash 0.8s ease-in-out infinite;
+}
+
+.zanju-si-next .zanju-si-label {
+    color: rgba(0, 0, 0, 0.9);
+    font-weight: bold;
+}
+
+/* Every other shell, with rounds left or not: a neutral frame with no fill. The dark glow keeps
+   the frame and the name readable against a bright sky. */
+.zanju-si-other {
+    border-color: rgba(222, 222, 214, 0.85);
+    background-color: transparent;
+    box-shadow: 0 0 4rem rgba(0, 0, 0, 0.45);
+}
+
+.zanju-si-other .zanju-si-label {
+    color: #e0e0d8;
+    text-shadow: 0 0 3rem rgba(0, 0, 0, 0.8);
+}
+
+@keyframes zanju-si-flash {
+    0% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.25;
+    }
+
+    100% {
+        opacity: 1;
+    }
+}

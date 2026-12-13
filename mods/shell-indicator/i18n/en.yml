@@ -1,0 +1,11 @@
+# Settings, in Mod Menu. Each column holds the place of the shell indicator in one view of the crosshair. The titles of the columns are the client's own names of the views, and these two texts show only when the client has no such name.
+SETTING_ARCADE: "Arcade"
+SETTING_SNIPER: "Sniper"
+SETTING_DISTANCE: "Distance from the crosshair, in pixels"
+TOOLTIP_DISTANCE_ARCADE_BODY: "In the arcade view, the distance from the center of the crosshair to the center of the shell indicator. From 50 to 500 pixels, at an interface scale of 100%."
+TOOLTIP_DISTANCE_SNIPER_BODY: "In the sniper view, the distance from the center of the crosshair to the center of the shell indicator. From 50 to 500 pixels, at an interface scale of 100%."
+SETTING_SIDE: "Position"
+SETTING_SIDE_ABOVE: "Above the crosshair"
+SETTING_SIDE_BELOW: "Below the crosshair"
+SETTING_RESET: "Reset"
+TOOLTIP_RESET_BODY: "Set the distance and the position in this view back to their defaults."

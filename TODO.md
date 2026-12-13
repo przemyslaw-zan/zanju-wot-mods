@@ -38,6 +38,15 @@ See [When the window is locked](docs/reference/directives-and-battle-boosters.md
 - Ready in a platoon: the window must fade when the loadout panel of the game greys out. A click on a tile or on the auto-resupply box must do nothing. The log must say `Vehicle setup locked: True`, then `Vehicle setup locked: False` after Not Ready.
 - A tile that shows a directive after the last copy is gone: a click must open the purchase dialog and spend nothing. The log must say `is not in the depot`. The window refreshes on each depot change, so this needs a stale window, which is rare.
 
+## Shell Indicator: Open Checks
+
+The panel showed and followed the shell keys at once in random battles on 12 December 2026. These cases are not checked yet:
+
+- An SPG in the strategic view: the panel must hide, and the client's own shell boxes must show when the SPG setting for them is on.
+- A twin-gun vehicle (the FV230 Canopener line) and a dual-gun vehicle (Object 703 II): the panel must show in their sniper modes, which the client maps to the sniper view.
+- The radial menu: the client hides the crosshair while the menu is open, and the panel must hide with it.
+- An interface scale other than 1: the frames must stand 250 pixels of that scale above the crosshair, as the client's SPG boxes do.
+
 ## Testing Backlog
 
 Scaffolding is in place (`zwm test`, `testing/`, see [Testing](docs/testing.md)). `premium-time`

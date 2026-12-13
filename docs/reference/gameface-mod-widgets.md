@@ -60,6 +60,7 @@ Our mods use these position IDs, each one the ASCII of a short name. Two childre
 | `crucible-tracker` | `RandomHangar` | `0x5A435254` (`ZCRT`) |
 | `premium-time` | Each class in `hangar_child.lobby_headers()` | `0x5A4E5054` (`ZNPT`) |
 | `tank-filters` | `RandomHangar` | `0x5A4E5446` (`ZNTF`) |
+| `shell-indicator` | `RandomHUDView`, the battle HUD | `0x5A4E5349` (`ZNSI`) |
 
 `mods-common/hangar_child.py` holds both routes. `install` adds a child to `RandomHangar`: it tries the dynamic presenter list first and falls back to the patch. `attach` patches the `_onLoading` of any root view, from a list of (module, class) pairs, and skips a class that the client does not have. `make_factory` builds the child for both. A factory that raises breaks the build of the whole garage, because `ViewComponent._constructChild` logs and raises again, so every step inside the child catches its own errors.
 
@@ -124,6 +125,7 @@ does, and it is the reference for the exact call shapes. Two things it does not 
   falling back to the scan only when it comes up empty — otherwise the push costs more than the
   poll it replaced.
 - **The subscription names one sub-view, and the garage replaces it.** `addDataChangedCallback` is registered against a single `resId`. Picking a different tank tears the sub-view down and builds a new one with a new id, and the subscription is left naming a view that no longer exists — every push after the first tank change goes nowhere. A model *finder* that rescans on demand hides this, because the data keeps arriving on the poll: the symptom is not "no data" but "data that is a second late, but only after the player has switched tank once". Re-register whenever the id you found moves, and do not guard the whole thing behind a "already subscribed" flag on the document.
+- **In the battle HUD, the push can come before the change.** Measured on 2.4.2.1 on 12 December 2026 in `mono/battle_hud/main`: Python wrote each change at once, in a transaction. But the script found the change only at the next tick of its poll, up to 2 s later. Once, a write by the HUD itself woke the script 6 ms after a change of ours, and the script found that change. So the push most probably comes while the model on the JavaScript side still has the old value. `shell-indicator` compares its state string in each animation frame instead, and the player saw each change at once. `tank-filters` reads its state again 50 ms after each change, which can hide the same race in the garage.
 - **Keep the interval as a backstop, and make its rate adaptive.** `engine` and `viewEnv` are
   not guaranteed to be there, and the subscription cannot be made until the sub-view carrying
   the model exists — which is often *not* true on the first tick. Poll fast until the

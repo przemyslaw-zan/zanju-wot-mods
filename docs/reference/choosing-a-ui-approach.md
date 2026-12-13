@@ -112,7 +112,22 @@ The same route works over the battle page. A throwaway probe for `crucible-track
 - **The edges.** Clamp each move to the size of the parent window. Store the position with that size, and scale it on the next placement.
 - **The focus.** A click on the panel sets `isFocused` to True, and `tryFocus()` on the main window does not change that. It does not matter: the Ctrl repeats of the drag reached the panel document, but no other key did, and the player kept control of the vehicle after every drag.
 
-`crucible-tracker` builds its battle panel on this route, in `gameface/battle_panel.py`.
+`crucible-tracker` builds its battle panel on this route, in `gameface/battle_panel.py`. The route still works on 2.4.2.1: on 12 December 2026 a test build opened the panel with a fake mission, and the panel showed over the battle.
+
+#### In battle, inside the client's HUD
+
+`shell-indicator` puts its panel above the crosshair, so the panel must follow the crosshair. It takes no window of its own. It injects a widget into the client's own battle HUD instead. Measured on 2.4.2.1 on 12 December 2026:
+
+- **The document.** The battle HUD is a fullscreen Gameface window, `RandomHUDWindow` on band 3, with the document `mono/battle_hud/main`. Its view, `RandomHUDView` in `gui/impl/battle/random/hud.py`, joins the absolute layout `crosshair` of the Scaleform crosshair through `sharedLayoutID`. The random battle, ranked battles, Frontline, Steel Hunter, strongholds and the modes that register in `VIEW_BATTLE_PAGE_CONFIG_BY_ARENA_GUI_TYPE` all build it.
+- **The way in.** `RandomHUDView` is a `ViewComponent`, so `hangar_child.attach` adds a child view to it, as in the garage. OpenWG's bootstrap runs in this document too, and it loads the scripts and the styles of the inject model.
+- **The anchor.** The document has a `#crosshair` element, and its own CSS keeps the element at the crosshair centre: the centre of the screen, and `top: 42.5%` in the arcade view. Its script adds the class `crosshair__type-<view>` for the views `Arcade`, `Sniper`, `Strategic` and `Postmortem`. A child with `position: absolute`, `left: 50%` and `top: 50%` starts at the crosshair centre. With no content of its own, `#crosshair` measured 0 by 0 at 960,510 on a screen of 1920 by 1200. The crosshair controller of Python gave the arcade centre as 960,509.
+- **The interface.** The document hides its body when the player hides the interface.
+- **The style sheet.** It goes into a document that the client owns, so every rule must name a class of the mod. The base styles of the document set the font, also `Warhelios` for the languages that `html[lang]` names.
+- **The push.** In this document the push came before the change could be read. See [Hearing about changes from Python](gameface-mod-widgets.md#hearing-about-changes-from-python).
+
+**Our own windows did not show at first.** Before this route, `shell-indicator` tried a window of its own. A probe then opened one window on each of the bands 3, 7, 10 and 11. The log said that each window was shown, at its size and position, with its document drawn, and the player saw none of them. The `crucible-tracker` panel showed on the same route.
+
+The probable cause is in the style sheet of the probe: its only element had `position: absolute`, and `body` had `overflow: hidden`. A body with no content in the flow has no height, so it clips its content, while `getBoundingClientRect` still reports the full size. Nobody tested this cause. Give the panel of a window a place in the flow, as `crucible-tracker` does.
 
 ### Scaleform view
 

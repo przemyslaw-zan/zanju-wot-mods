@@ -41,6 +41,13 @@
       "artifactIds": [
         "openwg_gameface"
       ]
+    },
+    "shell-indicator": {
+      "description": "In-game settings window and Gameface runtime for the shell panel in the battle HUD.",
+      "artifactIds": [
+        "modmenu",
+        "openwg_gameface"
+      ]
     }
   },
   "artifacts": {
@@ -53,7 +60,7 @@
       "filename": "aslain.modmenu_2.1.21.wotmod",
       "downloadUrl": "https://github.com/Aslain/modmenu/releases/download/v2.1.21/aslain.modmenu_2.1.21.wotmod",
       "sha256": "87a674b63ae49677cd85b5fd40e148fea18a3a16d2c6738f0e85dc2a355bc032",
-      "notes": "In-game settings window for research-progress-bar, campaign-tracker, crucible-tracker and premium-time. Needs OpenWG Gameface 1.1.6 or newer."
+      "notes": "In-game settings window for research-progress-bar, campaign-tracker, crucible-tracker, premium-time and shell-indicator. Needs OpenWG Gameface 1.1.6 or newer."
     },
     "openwg_gameface": {
       "displayName": "OpenWG Gameface",

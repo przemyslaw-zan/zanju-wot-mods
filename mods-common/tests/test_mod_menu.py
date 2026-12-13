@@ -26,14 +26,24 @@ class _Api(object):
     def __init__(self, with_defaults=True):
         self.templates = {}
         self.callbacks = {}
+        self.button_handlers = {}
         self.values = {}
         self.defaults = {}
+        self.window = {}
         if not with_defaults:
             self.setModDefaults = None
 
-    def setModTemplate(self, linkage, template, callback):
+    def setModTemplate(self, linkage, template, callback, buttonHandler=None):
         self.templates[linkage] = template
         self.callbacks[linkage] = callback
+        if buttonHandler is not None:
+            self.button_handlers[linkage] = buttonHandler
+
+    def setControlValue(self, linkage, varName, value):
+        if linkage not in self.window:
+            return False
+        self.window[linkage][varName] = value
+        return True
 
     def setModDefaults(self, linkage, defaults):
         self.defaults[linkage] = defaults
@@ -94,6 +104,41 @@ class ModMenuTest(unittest.TestCase):
         del sys.modules[str('gui.aslainMenu')]
         sys.modules[str('gui.aslainMenu')] = None
         self.assertFalse(self._register())
+
+    def test_a_mod_with_no_buttons_registers_as_before(self):
+        self._register()
+        self.assertEqual(self.api.button_handlers, {})
+
+    def test_a_button_of_the_mod_reaches_the_mod_with_its_control_and_name(self):
+        clicks = []
+        mod_menu.register('zanju.test', {}, {}, {}, self.changes.append, self.logger,
+                          on_button=lambda var_name, name: clicks.append((var_name, name)))
+        linkage = mod_menu.native_key('zanju.test')
+        handler = self.api.button_handlers[linkage]
+        handler(linkage, 'distance', 80, 'reset')
+        handler(linkage, 'distance', 80)
+        handler(mod_menu.native_key('zanju.other'), 'distance', 80, 'reset')
+        self.assertEqual(clicks, [('distance', 'reset'), ('distance', None)])
+
+    def test_a_failing_button_handler_is_logged_and_not_raised(self):
+        def broken(var_name, name):
+            raise RuntimeError('no')
+
+        mod_menu.register('zanju.test', {}, {}, {}, self.changes.append, self.logger, on_button=broken)
+        linkage = mod_menu.native_key('zanju.test')
+        self.api.button_handlers[linkage](linkage, 'distance', 80, 'reset')
+        self.assertEqual(len(self.logger.exceptions), 1)
+
+    def test_a_control_value_reaches_the_open_window_only(self):
+        linkage = mod_menu.native_key('zanju.test')
+        self.assertFalse(mod_menu.set_control_value('zanju.test', 'distance', 80))
+        self.api.window[linkage] = {}
+        self.assertTrue(mod_menu.set_control_value('zanju.test', 'distance', 80))
+        self.assertEqual(self.api.window[linkage], {mod_menu.native_key('distance'): 80})
+
+    def test_an_older_menu_cannot_set_a_control_value(self):
+        self.api.setControlValue = None
+        self.assertFalse(mod_menu.set_control_value('zanju.test', 'distance', 80))
 
     def test_a_failing_handler_is_logged_and_not_raised(self):
         def broken(settings):

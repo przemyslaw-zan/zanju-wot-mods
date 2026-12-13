@@ -40,6 +40,14 @@ api.updateModSettings(mod_id, current_values)
 
 `campaign-tracker`, `crucible-tracker` and `premium-time` take this glue from the shared module `mods-common/mod_menu.py`: register, declare the defaults, push the values, and drop the echo of the push. Each mod keeps its own template and its own `config.json`. `research-progress-bar` still has its own copy of the glue in `config.py`.
 
+## A button beside a control
+
+A control takes a `button`: a small button in its label row, with a `name`, a `text` and a `tooltip`. The click goes to the button handler, the fourth argument of `setModTemplate`, as `(linkage, varName, value, name)`. `varName` is the control's, and `value` is the value that the window holds, which the player can still cancel. Mod Menu calls every handler for every mod, so the handler must check the linkage. The `name` of a button needs Mod Menu 2.0.16, and a handler must take it as an optional argument.
+
+`mods-common/mod_menu.py` passes a handler when `register` gets `on_button(var_name, name)`. `set_control_value` then sets a control in the open window, as if the player picked the value. The menu's own "Default" item does the same. The player keeps the change or cancels it with the rest of the window. It answers False when the window is closed or the menu is older than 2.1.06. A mod then saves the value and pushes it with `push`.
+
+`shell-indicator` has a reset button beside each distance. It puts both settings of one view back to their defaults. Every control of Mod Menu also has a "Default" item on a right click, but only for that one control.
+
 ## Author, version and link
 
 Each template carries `modAuthor`, `modVersion` and `modUrl` beside `modDisplayName`. Mod Menu shows the author and the version under the name of the mod. It adds a `v` before a version that starts with a digit. `modUrl` is a small mark beside them. Its tooltip shows the address, and a click opens the address in the browser of the player. The player can move these items or hide them in the settings of the menu. The Mod Menu API says that these keys are not controls. Thus a new value never resets the settings of the player.

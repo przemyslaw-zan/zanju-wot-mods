@@ -1,0 +1,11 @@
+# Settings, in Mod Menu
+SETTING_ARCADE: "Zręcznościowy"
+SETTING_SNIPER: "Snajperski"
+SETTING_DISTANCE: "Odległość od celownika w pikselach"
+TOOLTIP_DISTANCE_ARCADE_BODY: "W trybie zręcznościowym: odległość od środka celownika do środka wskaźnika pocisków. Od 50 do 500 pikseli przy skali interfejsu 100%."
+TOOLTIP_DISTANCE_SNIPER_BODY: "W trybie snajperskim: odległość od środka celownika do środka wskaźnika pocisków. Od 50 do 500 pikseli przy skali interfejsu 100%."
+SETTING_SIDE: "Położenie"
+SETTING_SIDE_ABOVE: "Nad celownikiem"
+SETTING_SIDE_BELOW: "Pod celownikiem"
+SETTING_RESET: "Resetuj"
+TOOLTIP_RESET_BODY: "Przywróć domyślną odległość i położenie w tym trybie."

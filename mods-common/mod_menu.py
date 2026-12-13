@@ -9,6 +9,9 @@ The mod keeps its settings in its own `config.json` in AppData. The menu is a mi
   From 1.7.0 the menu no longer derives the defaults again when only a default changes.
 - `updateModSettings` then pushes the values in the config. The menu calls the change callback
   for that push too, so a guard drops that echo.
+- A mod with buttons beside its controls also passes a button handler. The menu calls it with the
+  linkage, the `varName` of the control, the value that the window holds, and the `name` of the
+  button.
 
 Never set `settingsVersion`. See docs/reference/in-game-settings.md for both points.
 
@@ -33,10 +36,13 @@ except NameError:
 _syncing = set()
 
 
-def register(mod_id, template, defaults, values, on_change, logger):
+def register(mod_id, template, defaults, values, on_change, logger, on_button=None):
     """Show the mod in the menu. Returns True when the menu took the template.
 
     `on_change(settings)` gets the menu's values as a plain dict whenever the player changes one.
+    `on_button(var_name, name)`, when given, gets each click on a button of the mod's controls:
+    the `varName` of the control and the `name` of the button, or None from a menu that sends no
+    name.
     """
     api = _api()
     if api is None:
@@ -54,8 +60,19 @@ def register(mod_id, template, defaults, values, on_change, logger):
         except Exception:
             logger.exception('Failed to apply a change from Mod Menu')
 
+    def _on_button_clicked(clicked_linkage, var_name, value=None, name=None):
+        if native_key(clicked_linkage) != linkage:
+            return
+        try:
+            on_button(var_name, name)
+        except Exception:
+            logger.exception('Failed to handle a button of Mod Menu')
+
     try:
-        api.setModTemplate(linkage, native(template), _on_settings_changed)
+        if on_button is None:
+            api.setModTemplate(linkage, native(template), _on_settings_changed)
+        else:
+            api.setModTemplate(linkage, native(template), _on_settings_changed, _on_button_clicked)
     except Exception:
         logger.exception('Failed to register with Mod Menu')
         return False
@@ -84,6 +101,23 @@ def push(mod_id, values, logger):
         logger.exception('Failed to push the settings to Mod Menu')
     finally:
         _syncing.discard(linkage)
+
+
+def set_control_value(mod_id, var_name, value):
+    """Set one control in the open window, as if the player picked the value. The player then keeps
+    the change or cancels it, as with any other change in the window.
+
+    Returns False when the menu cannot do it: the window is closed, the value does not fit the
+    control, or the menu is older than 2.1.06.
+    """
+    api = _api()
+    setter = getattr(api, 'setControlValue', None) if api is not None else None
+    if not callable(setter):
+        return False
+    try:
+        return bool(setter(native_key(mod_id), native_key(var_name), native(value)))
+    except Exception:
+        return False
 
 
 def _api():
