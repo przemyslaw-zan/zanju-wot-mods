@@ -327,6 +327,22 @@ def _packBlocks_with_extra(self, *args, **kwargs):
 Worth knowing which side a given tooltip is on before planning any work: the Gameface *param*
 tooltip used by the WoT Plus button needs a child view of the mod's own and a script that edits the DOM, while this costs one wrapped method. See [WoT Plus Subscriptions](wot-plus-subscriptions.md) for that comparison.
 
+## Drawing With The Client's Own Flash Classes
+
+A mod view can use the Flash classes of the client, and then the client draws. `advanced-notifications` shows the cards of the native notification list this way. The client has one class for each kind of card. A copy in HTML needed work for each kind, and again after each update that added one. Measured on 2.4.2.2, on 18 December 2026:
+
+- **One application domain.** `LoaderManager` of `lobby.swf` loads each view with `new LoaderContext(false, ApplicationDomain.currentDomain)`. So the SWF of a mod finds each class of the client by its name: `getDefinitionByName("net.wg.gui.notification.NotificationsList")`. `App.utils.classFactory.getComponent(linkage, type)` makes a symbol of the component libraries, such as `ScrollBar`. Keep such a value untyped (`*`), so that the mod needs no stub of the class.
+- **The names.** The ActionScript of the client is not in the decompiled Python. The byte code is in the `DoABC` tag of the SWF. A short script can read the members and their parameters from it. Check each name there before a build: a wrong name fails only at runtime.
+- **The content waits for the view.** Python can call the view from `_populate`, before `configUI` builds it. Keep the last values in the view, and show them at the end of `configUI`.
+- **Client views inside.** A card with a Gameface view of the client sends `notificationRegister` with the component to fill. Pass it to `notification.utils.dynamicNotificationRegister`, as `NotificationListView` does.
+- **No focus event.** The `SFWindow` of the view never sent `onFocusChanged`. To close on a press outside, read `GUI.mcursor()` and `BigWorld.isKeyDown(Keys.KEY_LEFTMOUSE)` in each frame while the view is open.
+- **The garage turns during a drag.** A press on an edge goes to the window, but a fast drag leaves it. The garage then gets the moves, and it turns the vehicle. While a button is down after a press on the window, cover the whole stage with a nearly transparent shape. Remove it on the release, because a shape that stays blocks every click of the player.
+- **A layer over the list takes its mouse.** A `Shape` above the cards, also one that is only a mask, took each click and each turn of the wheel. Put such parts in a sprite with `mouseEnabled = false` and `mouseChildren = false`, and do not use a mask there.
+- **Dispose the old data late.** When the client draws a card whose data is gone, its code fails. `UIComponent.validateNow` then removes its listeners but keeps the component invalid, so it never draws again: the list showed old cards with a scroll range of 0. Call `validateNow` on the list first, and dispose the old data after it.
+- **Pixels.** `App.appWidth` and `App.appHeight` already follow the interface scale. `GUI.mcursor().position` maps onto them directly.
+
+A new window on bands 4 to 8 also postpones the reward windows that wait in the queue of the client. `FullscreenManager.__onWindowOpen` in `gui/impl/pub/fullscreen_manager.py` does this. The native notification list has the same effect each time it opens. So open such a view only for a press of the player. Destroy it when it closes.
+
 ## Measured Layout Data
 
 When native UI geometry is unstable across resolution changes, use measured resolution buckets instead of parsing display-tree bounds every frame.

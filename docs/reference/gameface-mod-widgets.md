@@ -470,3 +470,23 @@ Checked at client **2.4.0.0**, with 448 such lines from one session.
 `console.log` is a separate question, and it is **untested here**. Every document in this repository writes with `console.error`, which is what OpenWG's own `debug.js` does. Nothing in these logs shows whether `console.log` now arrives. Keep to `console.error` until somebody checks.
 
 Before 2.4 this cost a whole session. Diagnostics were written, the client was run, and the log came back empty. The flag was off, and nothing warned about it. That trap is gone. The narrower lesson survives it: when a `console.error` you are certain runs produces no line, suspect the plumbing before the code.
+
+## Showing the client's own views in a document of a mod
+
+Up to version 0.0.28, `advanced-notifications` showed Gameface views of the client in its own window, such as the Years of Service card. It added each view as a child of its root view. An element with `data-view-id` then drew the texture of the child. Measured on 2.4.2.1, on 15 December 2026:
+
+- **Add the child without a load.** The game crashed when a child loaded before the page drew its texture. Add the child, and let the engine load it when the page draws it. Remove a child only after the page stopped drawing it.
+- **Mask the texture with itself.** The engine does not multiply the colors of the texture by their alpha. Gameface draws a picture as if it did, so the half-transparent parts show too bright. The same texture as `mask-image` corrects them.
+- **Give the child a size first.** A child takes its size from its parent. A hidden window measured each view first, and then the page gave it a place.
+
+The current version uses the Flash list of the client instead, which shows these views itself. See [Drawing With The Client's Own Flash Classes](ui-and-scaleform.md#drawing-with-the-clients-own-flash-classes).
+
+## Changing a client view without a script of the mod
+
+Some changes to a Gameface view of the client need no script in its document, and thus no OpenWG Gameface. `advanced-notifications` changes the bell in the garage footer this way. Confirmed in the game on 2.4.2.2, on 20 December 2026:
+
+- **A tooltip.** The script of the client asks Python for each tooltip: the client calls `createToolTip(event)` on the view of the document, here `LobbyFooter`. A simple tooltip gives its texts in the arguments `header` and `body`. Wrap the method on the class of the view, and give the original an event with other texts. To find the tooltip in every language, compare `header` with the translation of the client (`i18n.makeString`).
+- **A popover.** A press that opens a native popover calls `createPopOver(event)` on the same view, and the argument `popoverId` names the popover. A wrapper that returns `None` opens nothing. The client then writes the warning `window is not loaded by event` to its log.
+- **A value.** A count or a flag is a property of a model, and a presenter sets it, here `NotificationsCenterPresenter`. Wrap that method of the presenter, and call the setter of the model with another value.
+
+A change of the look still needs a script or a style in the document.

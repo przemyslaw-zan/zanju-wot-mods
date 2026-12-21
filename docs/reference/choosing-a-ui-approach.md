@@ -13,7 +13,7 @@ Scaleform is the older engine and Gameface is the current one. For a mod, that i
 
 | | Python only | Gameface widget (injected) | Gameface panel (standalone) | Scaleform view |
 | --- | --- | --- | --- | --- |
-| Used by | `salvo-reticle-fix` | `campaign-tracker`, `directives-helper`, `premium-time` | `campaign-tracker`, for its banner tooltip | `research-progress-bar`, one view for the bar and one for its tooltip |
+| Used by | `salvo-reticle-fix` | `campaign-tracker`, `directives-helper`, `premium-time` | `campaign-tracker`, for its banner tooltip | `research-progress-bar`, one view for the bar and one for its tooltip, and `advanced-notifications` for its window |
 | Needs another mod | no | yes, `net.openwg.gameface` | no | no |
 | Build step | none | none, the files ship as they are | none, plus one `gen_resources` entry | `mxmlc` on an API mirror, run by `zwm build` through `ui/compile_ui.py` |
 | Draws in | wherever the client draws it | the band of the host document, 5 for the garage | a band of its own, chosen per window | a band of its own, 7 or above |
@@ -132,6 +132,8 @@ The probable cause is in the style sheet of the probe: its only element had `pos
 ### Scaleform view
 
 The view holds a band of its own, and it needs no other mod installed. That second point is now the only thing separating it from a standalone Gameface panel, which reaches the same bands but carries the `net.openwg.gameface` dependency. It draws above the garage document and above every widget inside it.
+
+One case saves work. When the client already draws the content in Flash, the view can use its classes. See [Drawing With The Client's Own Flash Classes](ui-and-scaleform.md#drawing-with-the-clients-own-flash-classes).
 
 Everything else is work. There is no CSS and no flex, so layout is arithmetic in ActionScript. The view has to embed its own fonts. The interface scale reaches the view as a stage scale rather than a size. A view that reads `stage.stageWidth` therefore lays itself out at double width at x2.
 
