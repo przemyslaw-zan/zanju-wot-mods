@@ -43,15 +43,17 @@ Ten of them carry **2,644 `.pyc` files**, against 8,428 in `scripts.pkg`. So a s
 
 `extension.xml` declares the feature name, its enabled state, its personality module and its components. A personality module usually exposes `preInit()`, `init()`, `start()` and `fini()`, which is where the feature registers its controllers, views and routes. The guide's [source-navigation](https://modding.wot-tools.dev/source-navigation.html) page covers that anatomy in full.
 
-Extract the extension packages next to the core tree and search both:
+Extract the extension packages next to the core tree and search both. Each event brings packages of its own, so take every package that holds Python, not a list of names. On 2.4.2.2 the list above misses nine packages, such as `grinch_progression.pkg` and `holiday_ops.pkg`, and a scan with a list of names missed a message of Winter Raid for that reason:
 
 ```bash
-for pkg in comp7 comp7_core comp7_light fun_random last_stand \
-           frontline battle_royale story_mode event_platform battle_modifiers; do
-    unzip -o -q "/game/res/packages/$pkg.pkg" '*.pyc' -d ext/
+for pkg in /game/res/packages/*.pkg; do
+    [ "$(basename "$pkg")" = scripts.pkg ] && continue
+    unzip -l "$pkg" | grep -q '/scripts/.*\.pyc$' && unzip -o -q "$pkg" '*.pyc' -d ext/
 done
 grep -rl --binary-files=text "LoadoutPresenter" full/scripts/client/ ext/
 ```
+
+At run time, `ExtensionsManager.g_extensionsManager.activeExtensions` lists the packages that are on. The `dirName` of each one is the first part of the names of its modules. Thus `module.split('.')[0]` tells the code of an event from the code of the main client. Zanju's Advanced Notifications uses this. On 19 December 2026 the list had 23 names in the game, on 2.4.2.2.
 
 **A claim of the form "there is only one X in the client" needs both trees searched.** Anything that names a *mode* — Onslaught, Frontline, Fun Random, Last Stand, Battle Royale — almost certainly has an implementation outside `scripts.pkg`.
 

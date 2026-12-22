@@ -79,20 +79,25 @@ def _iter_deployed_package_paths(game_dir, target_wot_version, mod_id):
     return sorted(paths)
 
 
-def cleanup_mod(game_dir, mod_name, dry_run, target_wot_version, verbose=False):
+def deployed_paths(game_dir, mod_name, target_wot_version):
+    """Return the paths of a mod that cleanup removes: its packages and its config folder, if they exist."""
     meta = read_meta(mod_name)
     mod_id = meta["id"]
 
     if not mod_id:
         raise RuntimeError("meta.xml for {} is missing id".format(mod_name))
 
-    package_paths = _iter_deployed_package_paths(game_dir, target_wot_version, mod_id)
+    paths = _iter_deployed_package_paths(game_dir, target_wot_version, mod_id)
     config_dir = os.path.join(game_dir, "mods", "configs", mod_name)
+    if os.path.exists(config_dir):
+        paths.append(config_dir)
+    return paths
 
+
+def cleanup_mod(game_dir, mod_name, dry_run, target_wot_version, verbose=False):
     removed_any = False
-    for package_path in package_paths:
-        removed_any |= remove_path(package_path, dry_run, verbose=verbose)
-    removed_any |= remove_path(config_dir, dry_run, verbose=verbose)
+    for path in deployed_paths(game_dir, mod_name, target_wot_version):
+        removed_any |= remove_path(path, dry_run, verbose=verbose)
 
     if removed_any:
         success("Cleaned {}".format(mod_name))

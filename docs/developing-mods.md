@@ -33,7 +33,7 @@ so it is ready in the terminal immediately:
 ```bash
 zwm build research-progress-bar
 zwm lint
-zwm cycle research-progress-bar    # cleanup + build + deploy
+zwm cycle research-progress-bar    # build + cleanup + deploy
 zwm cycle crt pt --fresh-log       # the same, by release acronym, with a fresh game.log
 zwm deploy research-progress-bar
 zwm cleanup research-progress-bar
@@ -142,7 +142,7 @@ Cleanup one deployed mod:
 zwm cleanup research-progress-bar
 ```
 
-Cleanup, rebuild, and redeploy one mod:
+Rebuild, cleanup, and redeploy one mod:
 
 ```powershell
 zwm cycle research-progress-bar
